@@ -70,7 +70,7 @@
 					</button>
 				</li>
 				<li>
-					<button value="delete" form="selection">
+					<button data-action="delete-selection">
 						<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
 						<span>Delete selected</span>
 					</button>
@@ -107,13 +107,17 @@
 
 			<p>
 				This application generates SVG spritesheets from individual icon SVG files.
-				To get started add some SVGs.
 			</p>
 
-			<div id="cta">
+			<div class="cta">
 				<button data-action="add-sprites">
 					<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
 					<span>Add SVGs</span>
+				</button>
+				<span>or</span>
+				<button data-action="open-project">
+					<svg aria-hidden="true"><use href="graphics.svg#open"/></svg>
+					<span>Open a project</span>
 				</button>
 			</div>
 		</div>

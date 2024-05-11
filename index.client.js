@@ -61,7 +61,6 @@ setTimeout(function () {
 
 
 document.body.addEventListener('click', triggerToolbarAction)
-document.getElementById('selection').addEventListener('submit', triggerSelectionAction)
 bus.addEventListener('action:add-sprites', openAddSpriteWindow)
 bus.addEventListener('action:select-all', selectAllSprites)
 bus.addEventListener('action:deselect-all', deselectAllSprites)
@@ -69,7 +68,7 @@ bus.addEventListener('action:save-project', saveProject)
 bus.addEventListener('action:open-project', openOpenProjectWindow)
 bus.addEventListener('action:new-project', startNewProject)
 bus.addEventListener('action:toggle-labels', toggleLabels)
-bus.addEventListener('selection:delete', deleteSelection)
+bus.addEventListener('action:delete-selection', deleteSelection)
 bus.addEventListener('sprites:add', drawSpritesheet)
 bus.addEventListener('sprites:delete', drawSpritesheet)
 bus.addEventListener('sprites:add', toggleMenuButtons)
@@ -286,18 +285,10 @@ function deselectAllSprites() {
 }
 
 function deleteSelection(ev) {
-	var selectedSpriteNames = ev.detail
+	var selectedSpriteNames = new FormData(document.getElementById('selection')).getAll('sprite-name')
 	for (var spriteName of selectedSpriteNames) sprites.delete(spriteName)
 	console.assert(sprites.size == 0, 'Deleted all sprites')
 	bus.dispatchEvent(new Event('sprites:delete'))
-}
-
-function triggerSelectionAction(ev) {
-	ev.preventDefault()
-	var action = ev.submitter.value
-	var formData = new FormData(ev.target)
-	var selectedSpriteNames = formData.getAll('sprite-name')
-	bus.dispatchEvent(new CustomEvent(`selection:${action}`, {detail: selectedSpriteNames}))
 }
 
 function openAddSpriteWindow() {
@@ -448,13 +439,12 @@ function drawSpritesheet() {
 }
 
 function toggleMenuButtons() {
-	console.log('called')
 	var noSprites = !sprites.size
 	document.querySelector('button[data-action=new-project]').disabled = noSprites
 	document.querySelector('button[data-action=save-project]').disabled = noSprites
 	document.querySelector('button[data-action=select-all]').disabled = noSprites
 	document.querySelector('button[data-action=deselect-all]').disabled = noSprites
-	document.querySelector('button[value=delete]').disabled = noSprites
+	document.querySelector('button[data-action=delete-selection]').disabled = noSprites
 	document.querySelector('button[data-action=name-editor]').disabled = noSprites
 	document.querySelector('button[data-action=color-editor]').disabled = noSprites
 }
@@ -482,7 +472,7 @@ function loadProject(ev) {
 	var reader = new FileReader()
 	reader.addEventListener('load', function () {
 		try {
-			deselectAllSprites(reader.result)
+			deserializeSpritesheet(reader.result)
 		}
 		catch (e) {
 			alert('The file is corrupt or otherwise malformed. Please use a different file.')

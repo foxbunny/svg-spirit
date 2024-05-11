@@ -182,6 +182,12 @@ button:is(:hover, :focus-visible) {
 	max-width: 60ch;
 }
 
+#intro .cta {
+	display: flex;
+	gap: 1em;
+	align-items: center;
+}
+
 #sprite-list:not([hidden]) {
 	flex-wrap: wrap;
 	align-content: flex-start;
@@ -201,6 +207,10 @@ button:is(:hover, :focus-visible) {
 	line-height: 1;
 }
 
+#sprite-list li:has(input[type=checkbox]:focus) {
+	outline: medium solid #ffdf9b;
+}
+
 #sprite-list li label {
 	display: flex;
 	flex-direction: column;
@@ -214,17 +224,19 @@ button:is(:hover, :focus-visible) {
 	aspect-ratio: 1;
 }
 
-#sprite-list .checkmark:not(:has(:checked)) {
-	display: none;
-}
-
-#sprite-list .checkmark:has(:checked) {
+#sprite-list .checkmark {
 	position: absolute;
 	top: 0;
 	right: 0;
 	width: 1em;
 	height: 1em;
+}
 
+#sprite-list .checkmark:not(:has(:checked)) {
+	opacity: 0;
+}
+
+#sprite-list .checkmark:has(:checked) {
 	border-bottom-left-radius: 0.2em;
 	background: #1aa58b;
 	color: #fff;
