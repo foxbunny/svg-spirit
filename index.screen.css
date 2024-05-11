@@ -1,0 +1,353 @@
+@font-face {
+	font-family: 'Archivo';
+	src: url('Archivo-Light.woff2') format('woff2'),
+	url('Archivo-Light.woff') format('woff');
+	font-weight: normal;
+	font-style: normal;
+	font-display: swap;
+}
+
+*, *::after, *::before {
+	box-sizing: border-box;
+	min-height: 0;
+	min-width: 0;
+}
+
+h1, h2, h3, h4, h5, h6, button, input, select, textarea {
+	font: inherit;
+}
+
+h1, h2, h3, h4, h5, h6, ul, ol, menu, li, fieldset {
+	padding: 0;
+	margin: 0;
+}
+
+fieldset {
+	border: none;
+}
+
+button, label {
+	cursor: pointer;
+}
+
+html, body, ul, menu {
+	margin: 0;
+}
+
+html, body {
+	height: 100%;
+}
+
+body {
+	--icon-size: 1.3em;
+	display: flex;
+	line-height: 160%;
+	letter-spacing: 0.02em;
+	font-family: 'Archivo', sans-serif;
+	color: #fff;
+	background: #555;
+}
+
+li {
+	list-style: none;
+}
+
+svg[aria-hidden] {
+	width: var(--icon-size);
+	aspect-ratio: 1;
+}
+
+h1 {
+	background-image: url('favicon.svg');
+	background-size: 2em;
+	background-position: left center;
+	background-repeat: no-repeat;
+	padding-left: 2.2em;
+	margin: 1em;
+}
+
+input:not([type=checkbox]):not([type=radio]), select, button {
+	min-height: 2.4em;
+	padding: 0.2em 1em;
+	border: 0.1em solid #3d3d3d;
+	background: #efefef;
+	border-radius: 0.2em;
+}
+
+input:not([type=checkbox]):not([type=radio]), select {
+}
+
+input[readonly]:not([type=checkbox]):not([type=radio]) {
+	background: #d0d0d0;
+}
+
+button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2em;
+}
+
+#sidebar {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 1em;
+	padding: 1em 1em 1em 0;
+}
+
+#sidebar menu {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3em;
+}
+
+#sidebar :is(button, a) {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	width: 100%;
+	padding: 0.5em 1em;
+
+	color: #fff;
+	text-decoration: none;
+	background: #3d3d3d;
+	border: 0;
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+	line-height: 1;
+	cursor: pointer;
+	text-align: left;
+}
+
+#sidebar :is(button, a):is(:hover, :focus-visible) {
+	background: #1aa58b;
+	color: #fff;
+}
+
+#sidebar[data-nolabel] :is(button, a) {
+	justify-content: center;
+}
+
+#sidebar[data-nolabel] :is(button, a) span {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+#sidebar[data-nolabel] #interface svg {
+	transform: rotate(180deg);
+}
+
+#sidebar[data-nolabel] h1 {
+	text-indent: -9999em;
+	width: 0;
+}
+
+#sprite-list {
+	flex: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	justify-content: flex-start;
+	gap: 1em;
+	padding: 1em;
+	overflow-y: auto;
+	color: #333;
+}
+
+#sprite-list li {
+	flex: none;
+	min-height: 0;
+	position: relative;
+	width: 8em;
+
+	border: 0.1em solid #d2d2d2;
+	background: #efefef;
+	border-radius: 0.2em;
+	line-height: 1;
+}
+
+#sprite-list li label {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5em;
+	padding: 1em;
+}
+
+#sprite-list svg {
+	width: 3em;
+	aspect-ratio: 1;
+}
+
+#sprite-list .checkmark:not(:has(:checked)) {
+	display: none;
+}
+
+#sprite-list .checkmark:has(:checked) {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 1em;
+	height: 1em;
+
+	border-bottom-left-radius: 0.2em;
+	background: #1aa58b;
+	color: #fff;
+}
+
+#sprite-list .checkmark svg {
+	width: 1em;
+	height: 1em;
+}
+
+#sprite-list .checkmark :not(:checked) + svg {
+	display: none;
+}
+
+#sprite-list .checkmark input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+#sprite-list .icon {
+	display: inline-block;
+	padding: 1em;
+	border: 0.1em solid #d2d2d2;
+	border-radius: 0.2em;
+	background: white;
+}
+
+#sprite-list .label {
+	display: inline-block;
+	width: 100%;
+	overflow: hidden;
+	padding: 0.3em;
+
+	text-align: center;
+	white-space: nowrap;
+	font-size: 87.5%;
+}
+
+#sprite-list li:has(:checked) {
+	background: #cfece1;
+	border-color: #1aa58b;
+	box-shadow: inset 0.1em 0.1em 0.2em rgba(0, 0, 0, 0.2);
+}
+
+dialog {
+	padding: 0;
+	border: 0;
+	background: #3d3d3d;
+	color: #fff;
+	box-shadow: 0 0.2em 8em rgba(0, 0, 0, 0.4);
+	border-radius: 0.3em;
+}
+
+dialog::backdrop {
+	background: rgba(80, 80, 80, 0.8);
+}
+
+dialog h2 {
+	background: #000;
+	padding: 0.5em 1em;
+}
+
+dialog label span {
+	display: block;
+}
+
+dialog > :last-child {
+	padding: 1em;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+dialog :is(input, select, button):focus-visible {
+	outline: medium solid #ffdf9b;
+}
+
+dialog fieldset {
+	display: flex;
+	gap: 0.5em;
+	align-items: flex-end;
+}
+
+dialog label > span {
+	font-size: 87.5%;
+	text-transform: uppercase;
+}
+
+.actions {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5em;
+}
+
+.actions > :first-child {
+	margin-right: auto;
+	background: #8d0707;
+	color: #fff;
+}
+
+.actions > :last-child {
+	background: #689304;
+	color: #fff;
+}
+
+x-name-editor .preview {
+	display: flex;
+	gap: 1em;
+}
+
+x-name-editor .preview > label {
+	flex: 1;
+}
+
+x-name-editor .preview input {
+	width: 100%;
+}
+
+x-name-editor form,
+x-name-editor .edit-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+x-name-editor .edit-list {
+	margin: 2em 0;
+}
+
+x-name-edit label:nth-of-type(2) {
+	flex: 1;
+}
+
+x-name-edit input {
+	width: 100%;
+}
+
+x-color-editor .color-edit-list {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 2em;
+	gap: 1em;
+}
+
+fieldset {
+	border: 0;
+}
+
+fieldset legend {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}

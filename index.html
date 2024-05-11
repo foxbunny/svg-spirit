@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+		<link rel="stylesheet" media="screen" href="index.screen.css">
+		<link rel="icon" href="favicon.svg">
+
+		<script type="module" src="index.client.js"></script>
+
+		<title>SVG Spirit - SVG spritesheet generator</title>
+	</head>
+	<body>
+		<div id="sidebar">
+			<h1 id="logo">SVG Spirit</h1>
+
+			<menu id="spritesheet-actions" aria-label="Application menu">
+				<li>
+					<button data-action="new-project">
+						<svg aria-hidden="true"><use href="graphics.svg#new"/></svg>
+						<span>New</span>
+					</button>
+				</li>
+				<li>
+					<button data-action="save-project">
+						<svg aria-hidden="true"><use href="graphics.svg#save"/></svg>
+						<span>Save</span>
+					</button>
+				</li>
+				<li>
+					<button data-action="open-project">
+						<svg aria-hidden="true"><use href="graphics.svg#open"/></svg>
+						<span>Open</span>
+					</button>
+				</li>
+				<li>
+					<a id="download-spritesheet" download>
+						<svg aria-hidden="true"><use href="graphics.svg#download"/></svg>
+						<span>Download</span>
+					</a>
+				</li>
+			</menu>
+
+			<menu id="sprites-actions" aria-label="Sprite list menu">
+				<li>
+					<button data-action="add-sprites">
+						<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
+						<span>Add SVGs</span>
+					</button>
+				</li>
+				<li>
+					<button data-action="select-all">
+						<svg aria-hidden="true"><use href="graphics.svg#select-all"/></svg>
+						<span>Select all</span>
+					</button>
+				</li>
+				<li>
+					<button data-action="deselect-all">
+						<svg aria-hidden="true"><use href="graphics.svg#deselect-all"/></svg>
+						<span>Clear selection</span>
+					</button>
+				</li>
+				<li>
+					<button value="delete" form="selection">
+						<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
+						<span>Delete selected</span>
+					</button>
+				</li>
+			</menu>
+
+			<menu id="sprite-fixup" aria-label="Spritesheet fixup">
+				<li>
+					<button data-action="name-editor">
+						<svg aria-hidden="true"><use href="graphics.svg#name-editor"/></svg>
+						<span>Name editor</span>
+					</button>
+				</li>
+				<li>
+					<button data-action="color-editor">
+						<svg aria-hidden="true"><use href="graphics.svg#color-editor"/></svg>
+						<span>Color editor</span>
+					</button>
+				</li>
+			</menu>
+
+			<menu id="interface" aria-label="Interface">
+				<li>
+					<button data-action="toggle-labels">
+						<svg aria-hidden="true"><use href="graphics.svg#collapse"/></svg>
+						<span>Hide labels</span>
+					</button>
+				</li>
+			</menu>
+		</div>
+
+		<ul id="sprite-list" aria-label="Sprite list"></ul>
+
+		<x-name-editor>
+			<dialog id="name-editor">
+				<h2>Name editor</h2>
+
+				<div>
+					<div class="preview">
+						<label>
+							<span>Test name</span>
+							<input class="name-test" type="text" value="sprite-name">
+						</label>
+
+						<label>
+							<span>Test result</span>
+							<input class="test-result" type="text" value="sprite-name" readonly>
+						</label>
+					</div>
+
+
+					<form>
+						<div class="edit-list">
+							<x-name-edit>
+								<fieldset>
+									<legend>Edit</legend>
+
+									<label>
+										<span>Action</span>
+										<select name="action">
+											<option value="sp" selected>Strip prefix</option>
+											<option value="ss">Strip suffix</option>
+											<option value="ap">Add prefix</option>
+											<option value="as">Add suffix</option>
+											<option value="rp">Replace</option>
+										</select>
+									</label>
+
+									<label>
+										<span>Parameter 1</span>
+										<input type="text" name="param1">
+									</label>
+
+									<label hidden>
+										<span>Parameter 2</span>
+										<input type="text" name="param2">
+									</label>
+
+									<button type="button">
+										<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
+										Remove
+									</button>
+								</fieldset>
+							</x-name-edit>
+						</div>
+
+						<div class="actions">
+							<button class="close" type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
+								Close
+							</button>
+							<button class="add-edit" type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
+								Add more edits
+							</button>
+							<button>
+								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
+								Apply
+							</button>
+						</div>
+					</form>
+				</div>
+			</dialog>
+		</x-name-editor>
+
+		<x-color-editor>
+			<dialog>
+				<h2>Color editor</h2>
+
+				<form>
+					<div class="color-edit-list">
+						<fieldset class="color-edit">
+							<legend>Color edit</legend>
+
+							<label>
+								<span>Original</span>
+								<x-color-input><input type="text" name="original" readonly></x-color-input>
+							</label>
+
+							<label>
+								<span>Replacement</span>
+								<x-color-input><input type="text" name="replacement"></x-color-input>
+							</label>
+						</fieldset>
+					</div>
+
+					<div class="actions">
+						<button class="close" type="button">
+							<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
+							Close
+						</button>
+						<button>
+							<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
+							Apply
+						</button>
+					</div>
+				</form>
+			</dialog>
+		</x-color-editor>
+
+		<form id="selection"></form>
+	</body>
+</html>
