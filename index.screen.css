@@ -233,6 +233,7 @@ button:is(:hover, :focus-visible) {
 #sprite-list .checkmark svg {
 	width: 1em;
 	height: 1em;
+	margin: 0;
 }
 
 #sprite-list .checkmark :not(:checked) + svg {
