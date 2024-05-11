@@ -13,6 +13,13 @@
 		<title>SVG Spirit - SVG spritesheet generator</title>
 	</head>
 	<body>
+		<noscript>
+			<p>
+				This application requires JavaScript. Your browser
+				either has it disabled or does not support it.
+			</p>
+		</noscript>
+
 		<div id="sidebar">
 			<h1 id="logo">SVG Spirit</h1>
 
@@ -95,7 +102,22 @@
 			</menu>
 		</div>
 
-		<ul id="sprite-list" aria-label="Sprite list"></ul>
+		<div id="intro">
+			<h2>Create a SVG spritesheet</h2>
+
+			<p>
+				This application generates SVG spritesheets from individual icon SVG files.
+				To get started add some SVGs.
+			</p>
+
+			<div id="cta">
+				<button data-action="add-sprites">
+					<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
+					<span>Add SVGs</span>
+				</button>
+			</div>
+		</div>
+		<ul id="sprite-list" aria-label="Sprite list" hidden></ul>
 
 		<x-name-editor>
 			<dialog id="name-editor">

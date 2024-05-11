@@ -72,6 +72,9 @@ bus.addEventListener('action:toggle-labels', toggleLabels)
 bus.addEventListener('selection:delete', deleteSelection)
 bus.addEventListener('sprites:add', drawSpritesheet)
 bus.addEventListener('sprites:delete', drawSpritesheet)
+bus.addEventListener('sprites:add', toggleMenuButtons)
+bus.addEventListener('sprites:delete', toggleMenuButtons)
+bus.addEventListener('project:load', toggleMenuButtons)
 bus.addEventListener('project:load', drawSpritesheet)
 bus.addEventListener('name-edit:apply', drawSpritesheet)
 bus.addEventListener('color-edit:apply', drawSpritesheet)
@@ -344,7 +347,11 @@ function loadLabelState() {
 }
 
 function drawSpritesheet() {
+	var $intro = document.getElementById('intro')
 	var $spriteList = document.getElementById('sprite-list')
+
+	$spriteList.hidden = !sprites.size
+	$intro.hidden = sprites.size
 
 	if (!sprites.size) {
 		// Performance optimization when clearing sprites
@@ -438,6 +445,18 @@ function drawSpritesheet() {
 	var $downloadLink = document.getElementById('download-spritesheet')
 	$downloadLink.href = spritesheetURL
 	$downloadLink.download = 'spritesheet.svg'
+}
+
+function toggleMenuButtons() {
+	console.log('called')
+	var noSprites = !sprites.size
+	document.querySelector('button[data-action=new-project]').disabled = noSprites
+	document.querySelector('button[data-action=save-project]').disabled = noSprites
+	document.querySelector('button[data-action=select-all]').disabled = noSprites
+	document.querySelector('button[data-action=deselect-all]').disabled = noSprites
+	document.querySelector('button[value=delete]').disabled = noSprites
+	document.querySelector('button[data-action=name-editor]').disabled = noSprites
+	document.querySelector('button[data-action=color-editor]').disabled = noSprites
 }
 
 function saveProject() {

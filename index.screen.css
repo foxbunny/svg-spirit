@@ -55,6 +55,7 @@ li {
 svg[aria-hidden] {
 	width: var(--icon-size);
 	aspect-ratio: 1;
+	margin: -0.3em;
 }
 
 h1 {
@@ -84,7 +85,12 @@ input[readonly]:not([type=checkbox]):not([type=radio]) {
 button {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.2em;
+	gap: 0.5em;
+}
+
+button:is(:hover, :focus-visible) {
+	background: #1aa58b;
+	color: #fff;
 }
 
 #sidebar {
@@ -104,8 +110,9 @@ button {
 #sidebar :is(button, a) {
 	display: flex;
 	align-items: center;
-	gap: 0.4em;
+	gap: 0.7em;
 	width: 100%;
+	min-height: 2.2em;
 	padding: 0.5em 1em;
 
 	color: #fff;
@@ -114,12 +121,19 @@ button {
 	border: 0;
 	border-top-left-radius: 0;
 	border-bottom-left-radius: 0;
+	border-top-right-radius: 0.2em;
+	border-bottom-right-radius: 0.2em;
 	line-height: 1;
 	cursor: pointer;
 	text-align: left;
 }
 
-#sidebar :is(button, a):is(:hover, :focus-visible) {
+#sidebar :is(button[disabled], a:not([href])) {
+	color: #9a9a9a;
+	cursor: default;
+}
+
+#sidebar :is(button:not([disabled]), a[href]):is(:hover, :focus-visible) {
 	background: #1aa58b;
 	color: #fff;
 }
@@ -145,15 +159,33 @@ button {
 	width: 0;
 }
 
-#sprite-list {
+#intro:not([hidden]),
+#sprite-list:not([hidden]) {
 	flex: 1;
 	display: flex;
-	flex-wrap: wrap;
-	align-content: flex-start;
-	justify-content: flex-start;
 	gap: 1em;
 	padding: 1em;
 	overflow-y: auto;
+}
+
+#intro {
+	flex-direction: column;
+	color: #fff;
+}
+
+#intro h2 {
+	margin-top: 0.5em;
+	font-size: 220%;
+}
+
+#intro p {
+	max-width: 60ch;
+}
+
+#sprite-list:not([hidden]) {
+	flex-wrap: wrap;
+	align-content: flex-start;
+	justify-content: flex-start;
 	color: #333;
 }
 
