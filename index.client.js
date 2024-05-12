@@ -4,12 +4,9 @@ var COLOR_STYLE_ATTRIBUTES = new Set([
 	'stop-color',
 	'stroke',
 ])
-var WIDTH_STYLE_ATTRIBUTES = new Set([
-	'stroke-width',
-])
 var STYLES_TO_MAKE_OVERRIDABLE = [
 	...COLOR_STYLE_ATTRIBUTES,
-	...WIDTH_STYLE_ATTRIBUTES,
+	'stroke-width',
 	'fill-opacity',
 	'fill-rule',
 	'stroke-linecap',
@@ -36,19 +33,15 @@ var DEFAULT_ATTRIBUTE_VALUE_BY_ELEMENT = {
 	},
 }
 
-
 // State
-
 
 var bus = new EventTarget()
 var sprites = new Map()
 var nameEditList = []
 var colorEditMap = new Map()
-var widthEditMap = new Map()
-
+var strokeEditMap = new Map()
 
 // Init
-
 
 loadLabelState()
 setTimeout(function () {
@@ -56,9 +49,7 @@ setTimeout(function () {
 	bus.dispatchEvent(new Event('sprites:add'))
 })
 
-
 // Event bindings
-
 
 document.body.addEventListener('click', triggerToolbarAction)
 bus.addEventListener('action:add-sprites', openAddSpriteWindow)
@@ -77,15 +68,15 @@ bus.addEventListener('project:load', toggleMenuButtons)
 bus.addEventListener('project:load', drawSpritesheet)
 bus.addEventListener('name-edit:apply', drawSpritesheet)
 bus.addEventListener('color-edit:apply', drawSpritesheet)
+bus.addEventListener('stroke-edit:apply', drawSpritesheet)
 bus.addEventListener('sprites:add', saveSpritesheet)
 bus.addEventListener('sprites:delete', saveSpritesheet)
 bus.addEventListener('project:load', saveSpritesheet)
 bus.addEventListener('name-edit:apply', saveSpritesheet)
 bus.addEventListener('color-edit:apply', saveSpritesheet)
-
+bus.addEventListener('stroke-edit:apply', saveSpritesheet)
 
 // Custom elements
-
 
 customElements.define('x-name-edit', class extends HTMLElement {
 	connectedCallback() {
@@ -205,11 +196,10 @@ customElements.define('x-color-editor', class extends HTMLElement {
 		var $closeButton = this.querySelector('.close')
 
 		bus.addEventListener('action:color-editor', openDialog)
-
 		bus.addEventListener('sprites:add', updateFormFields)
 		bus.addEventListener('sprites:delete', updateFormFields)
 		bus.addEventListener('project:load', updateFormFields)
-		$form.addEventListener('submit', applyColorEdits)
+		$form.addEventListener('submit', applyEdits)
 		$closeButton.addEventListener('click', closeDialog)
 
 		function openDialog() {
@@ -220,53 +210,54 @@ customElements.define('x-color-editor', class extends HTMLElement {
 			$dialog.close()
 		}
 
-		function applyColorEdits(ev) {
+		function applyEdits(ev) {
 			ev.preventDefault()
-			var formData = new FormData($form)
-			var originalList = formData.getAll('original')
-			var replacementList = formData.getAll('replacement')
-
-			colorEditMap = new Map()
-
-			for (var i = 0; i < originalList.length; i++) {
-				var original = originalList[i]
-				var replacement = replacementList[i]
-				if (replacement) colorEditMap.set(original, replacement)
-			}
-
+			colorEditMap = collectEditsFromEditList($form)
 			$dialog.close()
 			bus.dispatchEvent(new Event('color-edit:apply'))
 		}
 
 		function updateFormFields() {
-			var colorAttributes = new MultiMap()
-			for (var sprite of sprites.values())
-				colorAttributes.merge(sprite.colors)
-			colorAttributes = [...colorAttributes.keys()]
-
-			// Pre-populate form fields
-			for (var i = 0; i < colorAttributes.length; i++) {
-				var $colorEdit = $colorEditList.children[i]
-				var originalColor = colorAttributes[i]
-				var replacementValue = colorEditMap.get(originalColor) || ''
-				if (!$colorEdit) {
-					$colorEdit = $colorEditList.firstElementChild.cloneNode(true)
-					$colorEditList.append($colorEdit)
-				}
-				$colorEdit.querySelector('[name=original]').value = originalColor
-				$colorEdit.querySelector('[name=replacement]').value = replacementValue
-			}
-
-			// Clean up surplus fields
-			for (; i < $colorEditList.length; i++)
-				$colorEditList.lastElementChild.remove()
+			populateEditList($colorEditList, 'colors', colorEditMap)
 		}
 	}
 })
 
+customElements.define('x-stroke-editor', class extends HTMLElement {
+	connectedCallback() {
+		var $dialog = this.querySelector('dialog')
+		var $form = this.querySelector('form')
+		var $strokeEditList = this.querySelector('.stroke-edit-list')
+		var $closeButton = this.querySelector('.close')
+
+		bus.addEventListener('action:stroke-editor', openDialog)
+		bus.addEventListener('sprites:add', updateFormFields)
+		bus.addEventListener('sprites:delete', updateFormFields)
+		$form.addEventListener('submit', applyEdits)
+		$closeButton.addEventListener('click', closeDialog)
+
+		function openDialog() {
+			$dialog.showModal()
+		}
+
+		function closeDialog() {
+			$dialog.close()
+		}
+
+		function applyEdits(ev) {
+			ev.preventDefault()
+			strokeEditMap = collectEditsFromEditList($form)
+			$dialog.close()
+			bus.dispatchEvent(new Event('stroke-edit:apply'))
+		}
+
+		function updateFormFields() {
+			populateEditList($strokeEditList, 'strokes', strokeEditMap)
+		}
+	}
+})
 
 // Event handlers
-
 
 function triggerToolbarAction(ev) {
 	var $button = ev.target.closest('button[data-action]')
@@ -323,7 +314,7 @@ function startNewProject() {
 	sprites = new Map()
 	nameEditList = []
 	colorEditMap = new Map()
-	widthEditMap = new Map()
+	strokeEditMap = new Map()
 	bus.dispatchEvent(new Event('sprites:delete'))
 }
 
@@ -357,6 +348,7 @@ function drawSpritesheet() {
 	)
 	var $spritesheetDefs = $spritesheetDocument.querySelector('defs')
 
+	// Apply name edit
 	var nameEditFunctionList = []
 	for (var [action, param1, param2] of nameEditList)
 		nameEditFunctionList.push(editFunctions[action](param1, param2))
@@ -364,17 +356,13 @@ function drawSpritesheet() {
 	var spriteNameList = []
 
 	// Parse and process all sprites
-	var forceUnescapedMarkup = trustedTypes.createPolicy('force', {createHTML: function (code) { return code }})
 	for (var [name, sprite] of sprites) {
 		var editedName = name
 		for (var edit of nameEditFunctionList) editedName = edit(editedName)
 		spriteNameList.push({editedName, name})
 
-		for (var [originalColor, replacementColor] of colorEditMap) {
-			var attributeNodeList = sprite.colors.get(originalColor)
-			for (var attributeNode of attributeNodeList)
-				attributeNode.value = replacementColor
-		}
+		applyEditsToSprite(sprite, 'colors', colorEditMap)
+		applyEditsToSprite(sprite, 'strokes', strokeEditMap)
 
 		var $spriteDocument = sprite.document
 
@@ -425,8 +413,6 @@ function drawSpritesheet() {
 		$listItem.querySelector('.icon use').setAttribute('href', spritesheetURL + '#' + editedName)
 		$listItem.querySelector('.label').textContent = editedName
 	}
-
-	deselectAllSprites()
 
 	// Clean up the remaining items if any
 	for (; i < $spriteList.children.length; i++)
@@ -483,9 +469,7 @@ function loadProject(ev) {
 	reader.readAsText(file)
 }
 
-
 // Sprite data
-
 
 function saveSpritesheet() {
 	var projectData = serializeSpritesheet()
@@ -524,7 +508,7 @@ function createSprite(name, content) {
 		document: new DOMParser().parseFromString(content, 'image/svg+xml'),
 		markedForExport: true,
 		colors: new MultiMap(),
-		widths: new MultiMap(),
+		strokes: new MultiMap(),
 	}
 
 	// Pre-process the SVG nodes and index colors
@@ -545,8 +529,8 @@ function createSprite(name, content) {
 			if (currentNode.hasAttribute(attributeName)) {
 				if (COLOR_STYLE_ATTRIBUTES.has(attributeName))
 					var attributeCategory = sprite.colors
-				else if (WIDTH_STYLE_ATTRIBUTES.has(attributeName))
-					var attributeCategory = sprite.widths
+				else if (attributeName == 'stroke-width')
+					var attributeCategory = sprite.strokes
 				else continue
 
 				var attributeNode = currentNode.getAttributeNode(attributeName)
@@ -560,9 +544,7 @@ function createSprite(name, content) {
 	return sprite
 }
 
-
-// Name editor functions
-
+// Editor functions
 
 var editFunctions = {
 	sp: createPrefixRemover,
@@ -605,9 +587,54 @@ function createReplacer(searchFor, replaceWith) {
 	}
 }
 
+function populateEditList($list, attributeKey, attributeEditMap) {
+	var attributeMap = new MultiMap()
+	for (var sprite of sprites.values())
+		attributeMap.merge(sprite[attributeKey])
+	var attributeValues = [...attributeMap.keys()]
+
+	// Pre-populate form fields
+	for (var i = 0; i < attributeValues.length; i++) {
+		var $item = $list.children[i]
+		var originalValue = attributeValues[i]
+		var replacementValue = attributeEditMap.get(originalValue) || ''
+		if (!$item) {
+			$item = $list.children[0].cloneNode(true)
+			$list.append($item)
+		}
+		$item.querySelector('[name=original]').value = originalValue
+		$item.querySelector('[name=replacement]').value = replacementValue
+	}
+
+	// Clean up surplus fields
+	for (; i < $list.length; i++)
+		$list.lastElementChild.remove()
+}
+
+function collectEditsFromEditList($form) {
+	var formData = new FormData($form)
+	var originalList = formData.getAll('original')
+	var replacementList = formData.getAll('replacement')
+	var editMap = new Map()
+
+	for (var i = 0; i < originalList.length; i++) {
+		var original = originalList[i]
+		var replacement = replacementList[i]
+		if (replacement) editMap.set(original, replacement)
+	}
+
+	return editMap
+}
+
+function applyEditsToSprite(sprite, attributeKey, attributeEditMap) {
+	for (var [originalValue, replacementValue] of attributeEditMap) {
+		var attributeNodeList = sprite[attributeKey].get(originalValue)
+		for (var attributeNode of attributeNodeList)
+			attributeNode.value = replacementValue
+	}
+}
 
 // Misc
-
 
 function escapeRegExp(text) {
 	return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')

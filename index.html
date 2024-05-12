@@ -90,6 +90,12 @@
 						<span>Color editor</span>
 					</button>
 				</li>
+				<li>
+					<button data-action="stroke-editor">
+						<svg aria-hidden="true"><use href="graphics.svg#stroke-editor"/></svg>
+						<span>Stroke editor</span>
+					</button>
+				</li>
 			</menu>
 
 			<menu id="interface" aria-label="Interface">
@@ -229,6 +235,42 @@
 				</form>
 			</dialog>
 		</x-color-editor>
+
+		<x-stroke-editor>
+			<dialog>
+				<h2>Stroke editor</h2>
+
+				<div>
+					<form>
+						<div class="stroke-edit-list">
+							<fieldset class="stroke-edit">
+								<legend>Stroke edit</legend>
+
+								<label>
+									<span>Original</span>
+									<input type="text" name="original" readonly>
+								</label>
+
+								<label>
+									<span>Replacement</span>
+									<input type="text" name="replacement">
+								</label>
+							</fieldset>
+						</div>
+						<div class="actions">
+							<button class="close" type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
+								Close
+							</button>
+							<button>
+								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
+								Apply
+							</button>
+						</div>
+					</form>
+				</div>
+			</dialog>
+		</x-stroke-editor>
 
 		<form id="selection"></form>
 	</body>

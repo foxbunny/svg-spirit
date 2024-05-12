@@ -385,6 +385,13 @@ x-color-editor .color-edit-list {
 	gap: 1em;
 }
 
+x-stroke-editor .stroke-edit-list {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 2em;
+	gap: 1em;
+}
+
 fieldset {
 	border: 0;
 }
