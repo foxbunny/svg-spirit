@@ -40,13 +40,14 @@ var sprites = new Map()
 var nameEditList = []
 var colorEditMap = new Map()
 var strokeEditMap = new Map()
+var variableMap = new Map()
 
 // Init
 
 loadLabelState()
 setTimeout(function () {
 	deserializeSpritesheet(localStorage.lastProject)
-	bus.dispatchEvent(new Event('sprites:add'))
+	bus.dispatchEvent(new Event('project:init'))
 })
 
 // Event bindings
@@ -64,17 +65,22 @@ bus.addEventListener('sprites:add', drawSpritesheet)
 bus.addEventListener('sprites:delete', drawSpritesheet)
 bus.addEventListener('sprites:add', toggleMenuButtons)
 bus.addEventListener('sprites:delete', toggleMenuButtons)
+bus.addEventListener('project:init', drawSpritesheet)
+bus.addEventListener('project:init', toggleMenuButtons)
+bus.addEventListener('project:init', updateCustomStyles)
 bus.addEventListener('project:load', toggleMenuButtons)
 bus.addEventListener('project:load', drawSpritesheet)
 bus.addEventListener('name-edit:apply', drawSpritesheet)
 bus.addEventListener('color-edit:apply', drawSpritesheet)
 bus.addEventListener('stroke-edit:apply', drawSpritesheet)
+bus.addEventListener('variable-edit:apply', updateCustomStyles)
 bus.addEventListener('sprites:add', saveSpritesheet)
 bus.addEventListener('sprites:delete', saveSpritesheet)
 bus.addEventListener('project:load', saveSpritesheet)
 bus.addEventListener('name-edit:apply', saveSpritesheet)
 bus.addEventListener('color-edit:apply', saveSpritesheet)
 bus.addEventListener('stroke-edit:apply', saveSpritesheet)
+bus.addEventListener('variable-edit:apply', saveSpritesheet)
 
 // Custom elements
 
@@ -127,14 +133,16 @@ customElements.define('x-name-editor', class extends HTMLElement {
 	connectedCallback() {
 		var $dialog = this.querySelector('dialog')
 		var $form = this.querySelector('form')
-		var $editList = this.querySelector('.edit-list')
+		var $nameEditList = this.querySelector('.edit-list')
 		var $nameTest = this.querySelector('.name-test')
 		var $testResult = this.querySelector('.test-result')
-		var $editTemplate = $editList.firstElementChild.cloneNode(true)
+		var $nameTemplate = $nameEditList.firstElementChild.cloneNode(true)
 		var $addEdit = this.querySelector('.add-edit')
 		var $close = this.querySelector('.close')
 
 		bus.addEventListener('action:name-editor', openDialog)
+		bus.addEventListener('project:init', updateFormFields)
+		bus.addEventListener('project:load', updateFormFields)
 		this.addEventListener('input', applyEditToTest)
 		this.addEventListener('change', applyEditToTest)
 		$form.addEventListener('submit', applyNameEdits)
@@ -149,6 +157,25 @@ customElements.define('x-name-editor', class extends HTMLElement {
 			$dialog.close()
 		}
 
+		function updateFormFields() {
+			var nameEdits = [...nameEditList]
+
+			for (var i = 0; i < nameEdits.length; i++) {
+				var [action, param1, param2] = nameEdits[i]
+				var $name = $nameEditList.children[i]
+				if (!$name) {
+					$name = $nameTemplate.cloneNode(true)
+					$nameEditList.append($name)
+				}
+				$name.querySelector('[name=action]').value = action
+				$name.querySelector('[name=param1]').value = param1
+				$name.querySelector('[name=param2]').value = param2
+			}
+
+			for (; i < $nameEditList.length; i++)
+				$nameEditList.lastElementChild.remove()
+		}
+
 		function applyNameEdits(ev) {
 			ev.preventDefault()
 			nameEditList = createEditList()
@@ -157,8 +184,8 @@ customElements.define('x-name-editor', class extends HTMLElement {
 		}
 
 		function addEditToEditList() {
-			var edit = $editTemplate.cloneNode(true)
-			$editList.append(edit)
+			var edit = $nameTemplate.cloneNode(true)
+			$nameEditList.append(edit)
 		}
 
 		function applyEditToTest(ev) {
@@ -180,6 +207,7 @@ customElements.define('x-name-editor', class extends HTMLElement {
 				var action = actionList[i]
 				var param1 = paramList1[i]
 				var param2 = paramList2[i]
+				if (!param1) continue
 				editList.push([action, param1, param2])
 			}
 
@@ -198,6 +226,7 @@ customElements.define('x-color-editor', class extends HTMLElement {
 		bus.addEventListener('action:color-editor', openDialog)
 		bus.addEventListener('sprites:add', updateFormFields)
 		bus.addEventListener('sprites:delete', updateFormFields)
+		bus.addEventListener('project:init', updateFormFields)
 		bus.addEventListener('project:load', updateFormFields)
 		$form.addEventListener('submit', applyEdits)
 		$closeButton.addEventListener('click', closeDialog)
@@ -233,6 +262,8 @@ customElements.define('x-stroke-editor', class extends HTMLElement {
 		bus.addEventListener('action:stroke-editor', openDialog)
 		bus.addEventListener('sprites:add', updateFormFields)
 		bus.addEventListener('sprites:delete', updateFormFields)
+		bus.addEventListener('project:init', updateFormFields)
+		bus.addEventListener('project:load', updateFormFields)
 		$form.addEventListener('submit', applyEdits)
 		$closeButton.addEventListener('click', closeDialog)
 
@@ -253,6 +284,80 @@ customElements.define('x-stroke-editor', class extends HTMLElement {
 
 		function updateFormFields() {
 			populateEditList($strokeEditList, 'strokes', strokeEditMap)
+		}
+	}
+})
+
+customElements.define('x-variable-editor', class extends HTMLElement {
+	connectedCallback() {
+		var $form = this.querySelector('form')
+		var $closeButton = this.querySelector('.close')
+		var $addVariableButton = this.querySelector('.add-variable')
+		var $dialog = this.querySelector('dialog')
+		var $variableList = this.querySelector('.variable-list')
+		var $variableTemplate = $variableList.firstElementChild.cloneNode(true)
+
+		bus.addEventListener('action:variable-editor', openDialog)
+		bus.addEventListener('project:init', updateFormFields)
+		bus.addEventListener('project:load', updateFormFields)
+		$form.addEventListener('submit', applyVariables)
+		$form.addEventListener('click', removeVariable)
+		$closeButton.addEventListener('click', closeDialog)
+		$addVariableButton.addEventListener('click', addVariable)
+
+		function openDialog() {
+			$dialog.showModal()
+		}
+
+		function closeDialog() {
+			$dialog.close()
+		}
+
+		function updateFormFields() {
+			var variables = [...variableMap]
+
+			for (var i = 0; i < variables.length; i++) {
+				var [name, value] = variables[i]
+				var $variable = $variableList.children[0]
+				if (!$variable) {
+					$variable = $variableTemplate.cloneNode(true)
+					$variableList.append($variable)
+				}
+				$variable.querySelector('[name=name]').value = name
+				$variable.querySelector('[name=value]').value = value
+			}
+
+			for (; i < $variableList.length; i++)
+				$variableList.lastElementChild.remove()
+		}
+
+		function applyVariables(ev) {
+			ev.preventDefault()
+			var formData = new FormData($form)
+			var names = formData.getAll('name')
+			var values = formData.getAll('value')
+
+			variableMap = new Map()
+			for (var i = 0; i < names.length; i++) {
+				var name = names[i]
+				var value = values[i]
+				if (!name || !value) continue
+				variableMap.set(name, value)
+			}
+
+			closeDialog()
+			bus.dispatchEvent(new Event('variable-edit:apply'))
+		}
+
+		function addVariable() {
+			var $variable = $variableTemplate.cloneNode(true)
+			$variable.querySelector('[name=name]').value = ''
+			$variable.querySelector('[name=value]').value = ''
+			$variableList.append($variable)
+		}
+
+		function removeVariable(ev) {
+			ev.target.closest('button')?.closest('fieldset')?.remove()
 		}
 	}
 })
@@ -424,6 +529,15 @@ function drawSpritesheet() {
 	$downloadLink.download = 'spritesheet.svg'
 }
 
+function updateCustomStyles() {
+	var $customStyles = document.getElementById('custom-styles')
+	var stylesheet = '#sprite-list .icon svg {'
+	for (var [name, value] of variableMap)
+		stylesheet += `${name}: ${value};`
+	stylesheet += '}'
+	$customStyles.textContent = stylesheet;
+}
+
 function toggleMenuButtons() {
 	var noSprites = !sprites.size
 	document.querySelector('button[data-action=new-project]').disabled = noSprites
@@ -481,6 +595,7 @@ function serializeSpritesheet() {
 		sprites: {},
 		nameEditList: [...nameEditList],
 		colorEditMap: [...colorEditMap],
+		variableMap: [...variableMap],
 	}
 
 	for (var [name, sprite] of sprites)
@@ -492,8 +607,9 @@ function serializeSpritesheet() {
 function deserializeSpritesheet(json) {
 	if (!json) return
 	var data = JSON.parse(json)
-	colorEditMap = new Map(data.colorEditMap)
 	nameEditList = data.nameEditList
+	colorEditMap = new Map(data.colorEditMap)
+	variableMap = new Map(data.variableMap)
 	sprites = new Map()
 	for (var name in data.sprites) {
 		var {content} = data.sprites[name]

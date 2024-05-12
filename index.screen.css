@@ -26,7 +26,7 @@ fieldset {
 	border: none;
 }
 
-button, label {
+button, label, summary, select {
 	cursor: pointer;
 }
 
@@ -56,15 +56,6 @@ svg[aria-hidden] {
 	width: var(--icon-size);
 	aspect-ratio: 1;
 	margin: -0.3em;
-}
-
-h1 {
-	background-image: url('favicon.svg');
-	background-size: 2em;
-	background-position: left center;
-	background-repeat: no-repeat;
-	padding-left: 2.2em;
-	margin: 1em;
 }
 
 input:not([type=checkbox]):not([type=radio]), select, button {
@@ -99,9 +90,23 @@ button:is(:hover, :focus-visible) {
 	flex-direction: column;
 	gap: 1em;
 	padding: 1em 1em 1em 0;
+	overflow-y: auto;
+}
+
+#sidebar h1 {
+	padding-left: 2.2em;
+	margin: 1em;
+
+	background-image: url('favicon.svg');
+	background-size: 2em;
+	background-position: left center;
+	background-repeat: no-repeat;
+	white-space: nowrap;
+	line-height: 2em;
 }
 
 #sidebar menu {
+	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 0.3em;
@@ -200,6 +205,7 @@ button:is(:hover, :focus-visible) {
 	min-height: 0;
 	position: relative;
 	width: 8em;
+	aspect-ratio: 1;
 
 	border: 0.1em solid #d2d2d2;
 	background: #efefef;
@@ -216,7 +222,7 @@ button:is(:hover, :focus-visible) {
 	flex-direction: column;
 	align-items: center;
 	gap: 0.5em;
-	padding: 1em;
+	padding: 1.2em 1em 1em;
 }
 
 #sprite-list svg {
@@ -262,7 +268,6 @@ button:is(:hover, :focus-visible) {
 
 #sprite-list .icon {
 	display: inline-block;
-	padding: 1em;
 	border: 0.1em solid #d2d2d2;
 	border-radius: 0.2em;
 	background: white;
@@ -270,12 +275,10 @@ button:is(:hover, :focus-visible) {
 
 #sprite-list .label {
 	display: inline-block;
-	width: 100%;
-	overflow: hidden;
+	max-width: 100%;
 	padding: 0.3em;
 
 	text-align: center;
-	white-space: nowrap;
 	font-size: 87.5%;
 }
 
@@ -286,7 +289,9 @@ button:is(:hover, :focus-visible) {
 }
 
 dialog {
+	min-width: 38em;
 	padding: 0;
+
 	border: 0;
 	background: #3d3d3d;
 	color: #fff;
@@ -329,6 +334,10 @@ dialog label > span {
 	text-transform: uppercase;
 }
 
+.notes {
+	max-width: 36em;
+}
+
 .actions {
 	display: flex;
 	justify-content: space-between;
@@ -342,7 +351,7 @@ dialog label > span {
 }
 
 .actions > :last-child {
-	background: #689304;
+	background: #1aa58b;
 	color: #fff;
 }
 
@@ -378,14 +387,9 @@ x-name-edit input {
 	width: 100%;
 }
 
-x-color-editor .color-edit-list {
-	display: flex;
-	flex-direction: column;
-	padding-bottom: 2em;
-	gap: 1em;
-}
-
-x-stroke-editor .stroke-edit-list {
+x-color-editor .color-edit-list,
+x-stroke-editor .stroke-edit-list,
+x-variable-editor .variable-list {
 	display: flex;
 	flex-direction: column;
 	padding-bottom: 2em;
@@ -394,6 +398,19 @@ x-stroke-editor .stroke-edit-list {
 
 fieldset {
 	border: 0;
+}
+
+fieldset label:has(input) {
+	flex: 1;
+}
+
+fieldset input {
+	width: 100%;
+}
+
+fieldset label :has(select),
+fieldset button {
+	flex: none;
 }
 
 fieldset legend {

@@ -11,6 +11,8 @@
 		<script type="module" src="index.client.js"></script>
 
 		<title>SVG Spirit - SVG spritesheet generator</title>
+
+		<style id="custom-styles"></style>
 	</head>
 	<body>
 		<noscript>
@@ -96,6 +98,12 @@
 						<span>Stroke editor</span>
 					</button>
 				</li>
+				<li>
+					<button data-action="variable-editor">
+						<svg aria-hidden="true"><use href="graphics.svg#variable-editor"/></svg>
+						<span>Variable editor</span>
+					</button>
+				</li>
 			</menu>
 
 			<menu id="interface" aria-label="Interface">
@@ -176,7 +184,7 @@
 
 									<button type="button">
 										<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
-										Remove
+										<span>Remove</span>
 									</button>
 								</fieldset>
 							</x-name-edit>
@@ -260,17 +268,75 @@
 						<div class="actions">
 							<button class="close" type="button">
 								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
-								Close
+								<span>Close</span>
 							</button>
 							<button>
 								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
-								Apply
+								<span>Apply</span>
 							</button>
 						</div>
 					</form>
 				</div>
 			</dialog>
 		</x-stroke-editor>
+
+		<x-variable-editor>
+			<dialog>
+				<h2>Variable editor</h2>
+
+				<div>
+					<details class="notes">
+						<summary>How to use variables</summary>
+
+						<p>
+							The variable editor can be used to create and edit CSS variables (custom
+							properties) that can be used in the color and stroke editors. These
+							variables do not affect the finished spritesheet in any way. They are
+							used for testing purposes. Once your spritesheet is done, you should
+							create the same variables in your project CSS.
+						</p>
+					</details>
+
+					<form>
+						<div class="variable-list">
+							<fieldset>
+								<legend>Edit variable</legend>
+
+								<label>
+									<span>Name</span>
+									<input type="text" name="name">
+								</label>
+
+								<label>
+									<span>Value</span>
+									<input type="text" name="value">
+								</label>
+
+								<button type="button">
+									<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
+									<span>Remove</span>
+								</button>
+							</fieldset>
+						</div>
+
+						<div class="actions">
+							<button class="close" type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
+								<span>Close</span>
+							</button>
+							<button class="add-variable" type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
+								<span>Add variable</span>
+							</button>
+							<button>
+								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
+								<span>Apply</span>
+							</button>
+						</div>
+					</form>
+				</div>
+			</dialog>
+		</x-variable-editor>
 
 		<form id="selection"></form>
 	</body>
