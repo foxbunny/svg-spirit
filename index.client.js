@@ -436,6 +436,7 @@ function loadLabelState() {
 function drawSpritesheet() {
 	var $intro = document.getElementById('intro')
 	var $spriteList = document.getElementById('sprite-list')
+	var $downloadLink = document.getElementById('download-spritesheet')
 
 	$spriteList.hidden = !sprites.size
 	$intro.hidden = sprites.size
@@ -443,6 +444,7 @@ function drawSpritesheet() {
 	if (!sprites.size) {
 		// Performance optimization when clearing sprites
 		$spriteList.replaceChildren()
+		$downloadLink.removeAttribute('href')
 		return
 	}
 
@@ -524,7 +526,6 @@ function drawSpritesheet() {
 		$spriteList.children[i].hidden = true
 
 	// Set the download URL of the download link
-	var $downloadLink = document.getElementById('download-spritesheet')
 	$downloadLink.href = spritesheetURL
 	$downloadLink.download = 'spritesheet.svg'
 }
@@ -547,6 +548,8 @@ function toggleMenuButtons() {
 	document.querySelector('button[data-action=delete-selection]').disabled = noSprites
 	document.querySelector('button[data-action=name-editor]').disabled = noSprites
 	document.querySelector('button[data-action=color-editor]').disabled = noSprites
+	document.querySelector('button[data-action=stroke-editor]').disabled = noSprites
+	document.querySelector('button[data-action=variable-editor]').disabled = noSprites
 }
 
 function saveProject() {
