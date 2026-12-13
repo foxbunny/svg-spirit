@@ -1,0 +1,78 @@
+import {
+	addSprites, expect, gallery, graphic, openEditor, pickFiles, svgFile, test, tiles, toolbar, toolbarButton,
+} from './fixtures.js'
+
+test.beforeEach(async ({page}) => {
+	await page.goto('/')
+})
+
+test('imports a mixed batch and keeps both copies of a duplicate filename', async ({page}) => {
+	const intro = page.getByRole('heading', {name: 'Create an SVG spritesheet'})
+	await expect(intro).toBeVisible()
+	await expect(toolbarButton(page, 'Save project')).toBeDisabled()
+	await expect(toolbarButton(page, 'Delete selected')).toBeDisabled()
+
+	const multiple = await pickFiles(page, page.getByRole('main').getByRole('button', {name: 'Add SVGs'}), [
+		svgFile('arrow left.svg'),
+		svgFile('broken.svg', '<svg><path></svg>'),
+		svgFile('arrow left.SVG', graphic('<circle cx="12" cy="12" r="10" fill="blue"/>')),
+	])
+	expect(multiple).toBe(true)
+	await expect(intro).toBeHidden()
+	await expect(tiles(page)).toHaveText(['arrow-left', 'arrow-left-2'])
+	await expect(page.getByText('Imported 2 of 3 SVGs.')).toBeVisible()
+	await expect(page.getByText('broken.svg:', {exact: false})).toBeVisible()
+	await expect(page.getByText('arrow left.SVG was added as arrow-left-2.')).toBeVisible()
+	await expect(page.getByText('2 sprites', {exact: true})).toBeVisible()
+	await expect.poll(() => gallery(page).locator('.icon use').first().evaluate(use => use.getBBox().width)).toBeGreaterThan(0)
+})
+
+test('reports when current name edits would give an added sprite a duplicate ID', async ({page}) => {
+	await addSprites(page, svgFile('arrow.svg'))
+	await expect(tiles(page)).toHaveText(['arrow'])
+	const dialog = await openEditor(page, 'Name editor')
+	await dialog.getByLabel('Prefix', {exact: true}).fill('pre-')
+	await dialog.getByRole('button', {name: 'Apply'}).click()
+	await addSprites(page, [svgFile('pre-arrow.svg'), svgFile('pre-pin.svg')])
+	await expect(tiles(page)).toHaveText(['arrow', 'pin'])
+	await expect(page.getByText('pre-arrow.svg:', {exact: false})).toContainText('duplicate symbol "arrow"')
+})
+
+test('keeps selection attached to each sprite during deletion and later imports', async ({page}) => {
+	await addSprites(page, [svgFile('a.svg'), svgFile('b.svg')])
+	await expect(tiles(page)).toHaveText(['a', 'b'])
+	const first = gallery(page).getByRole('checkbox', {name: 'a', exact: true})
+	await first.focus()
+	await first.press('Space')
+	await expect(first).toBeChecked()
+	await expect(page.getByText('1 selected', {exact: true})).toBeVisible()
+	await toolbarButton(page, 'Delete selected').click()
+
+	await expect(tiles(page)).toHaveText(['b'])
+	await expect(gallery(page).getByRole('checkbox', {name: 'b', exact: true})).not.toBeChecked()
+	await expect(toolbarButton(page, 'Delete selected')).toBeDisabled()
+	await addSprites(page, svgFile('c.svg'))
+	await expect(tiles(page)).toHaveText(['b', 'c'])
+
+	await toolbarButton(page, 'Select all').click()
+	await expect(page.getByText('2 selected', {exact: true})).toBeVisible()
+	await expect(toolbarButton(page, 'Select all')).toBeDisabled()
+	await toolbarButton(page, 'Clear selection').click()
+	await expect(gallery(page).getByRole('checkbox', {checked: true})).toHaveCount(0)
+	await expect(toolbarButton(page, 'Clear selection')).toBeDisabled()
+
+	await toolbarButton(page, 'Select all').click()
+	await toolbarButton(page, 'Delete selected').click()
+	await expect(tiles(page)).toHaveCount(0)
+	await expect(page.getByRole('heading', {name: 'Create an SVG spritesheet'})).toBeVisible()
+})
+
+test('remembers the toolbar label preference in this browser', async ({page}) => {
+	await toolbarButton(page, 'Hide labels').click()
+	await expect(toolbar(page)).toHaveAttribute('data-nolabel', '')
+	await page.reload()
+	await expect(toolbarButton(page, 'Show labels')).toBeVisible()
+	await toolbarButton(page, 'Show labels').click()
+	await expect(toolbar(page)).not.toHaveAttribute('data-nolabel', '')
+	await expect(toolbarButton(page, 'Hide labels')).toBeVisible()
+})
