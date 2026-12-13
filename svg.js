@@ -223,6 +223,11 @@ export function parseSprite(content) {
 	const svgDocument = document.implementation.createDocument(SVG_NS, '', null)
 	const stylesheets = []
 	const root = copyElement(source, svgDocument, stylesheets)
+	if (source.hasAttribute('xmlns:serif')) {
+		// Affinity can export the artboard as an otherwise visible rectangle.
+		const artboard = root.querySelector(':scope > rect[id]')
+		if (artboard && /^artboard(?:\b|\d|[_-])/i.test(artboard.id)) artboard.remove()
+	}
 	svgDocument.append(root)
 	inlineStylesheets(root, stylesheets)
 	prepareViewBox(root)

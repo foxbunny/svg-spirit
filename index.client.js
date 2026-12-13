@@ -160,6 +160,8 @@ function attributeEditor(action, attribute, stateKey, property) {
 				const row = appendRow(list, template)
 				row.elements.original.value = original
 				row.elements.replacement.value = project[stateKey].get(original) ?? ''
+				const swatch = row.querySelector('.color-swatch')
+				if (swatch) swatch.style.backgroundColor = original
 			}
 			const empty = form.querySelector('.editor-empty')
 			empty.hidden = values.size > 0

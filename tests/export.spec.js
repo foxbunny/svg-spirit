@@ -16,9 +16,11 @@ test('exports unique symbols and local references while preserving static SVG ar
 		svgFile('inherited.svg', graphic('<g fill="green"><rect width="24" height="24"/></g>', 'width="24" height="24" stroke="purple"')),
 		svgFile('badge.svg', graphic(staticStyle)),
 		svgFile('image.svg', graphic('<image width="24" height="24" href="' + embedded + '"/>')),
+		svgFile('affinity.svg', graphic('<rect id="Artboard1" width="24" height="24" fill="white"/>'
+			+ '<rect id="Icon" width="8" height="8" fill="green"/>', 'viewBox="0 0 24 24" xmlns:serif="http://www.serif.com/"')),
 		svgFile('animated.svg', graphic('<rect width="24" height="24"><animate attributeName="width" to="12" dur="1s"/></rect>')),
 	])
-	await expect(tiles(page)).toHaveText(['red', 'blue', 'inherited', 'badge', 'image'])
+	await expect(tiles(page)).toHaveText(['red', 'blue', 'inherited', 'badge', 'image', 'affinity'])
 	await expect(page.getByText('Unsupported SVG element <animate>.', {exact: false})).toBeVisible()
 	const output = await exportSvg(page)
 	const sheet = await page.evaluate(text => {
@@ -43,9 +45,10 @@ test('exports unique symbols and local references while preserving static SVG ar
 			circleFill: find('badge').querySelector('circle').style.fill,
 			link: find('badge').querySelector('a').getAttribute('href'),
 			image: find('image').querySelector('image').getAttribute('href'),
+			affinityFills: Array.from(find('affinity').querySelectorAll('rect'), node => node.getAttribute('fill')),
 		}
 	}, output)
-	expect(sheet.symbolIds).toEqual(['red', 'blue', 'inherited', 'badge', 'image'])
+	expect(sheet.symbolIds).toEqual(['red', 'blue', 'inherited', 'badge', 'image', 'affinity'])
 	expect(new Set(sheet.ids).size).toBe(sheet.ids.length)
 	for (const [index, color] of ['red', 'blue'].entries()) {
 		expect(sheet.paints[index]).toEqual({
@@ -56,7 +59,7 @@ test('exports unique symbols and local references while preserving static SVG ar
 	}
 	expect(sheet).toMatchObject({
 		viewBox: '0 0 24 24', stroke: 'purple', groupFill: 'green', rectFill: null,
-		circles: 1, circleFill: 'orange', link: null, image: embedded,
+		circles: 1, circleFill: 'orange', link: null, image: embedded, affinityFills: ['green'],
 	})
 })
 

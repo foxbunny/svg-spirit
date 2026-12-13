@@ -44,8 +44,8 @@ body {
 	line-height: 1.6;
 	letter-spacing: 0.02em;
 	font-family: 'Archivo', sans-serif;
-	color: #fff;
-	background: #555;
+	color: #e0e0e0;
+	background: #1a1a1a;
 }
 
 li {
@@ -62,12 +62,13 @@ input:not([type=checkbox]):not([type=radio]), select, button {
 	min-height: 44px;
 	padding: 0.2em 1em;
 	border: 0.1em solid #3d3d3d;
-	background: #efefef;
-	border-radius: 0.2em;
+	background: #5d5d5d;
+	color: #fefefe;
+	border-radius: 0.4em;
 }
 
 input[readonly]:not([type=checkbox]):not([type=radio]) {
-	background: #d0d0d0;
+	background: #494949;
 }
 
 button {
@@ -119,7 +120,7 @@ button:is(:hover, :focus-visible) {
 
 	color: #fff;
 	text-decoration: none;
-	background: #3d3d3d;
+	background: #252525;
 	border: 0;
 	border-top-left-radius: 0;
 	border-bottom-left-radius: 0;
@@ -208,7 +209,7 @@ button:is(:hover, :focus-visible) {
 	position: relative;
 	display: flex;
 	min-height: 8em;
-	background: #3d3d3d;
+	background: #252525;
 	color: #d2d2d2;
 	border-radius: 0.2em;
 	line-height: 1.25;
@@ -290,7 +291,7 @@ dialog {
 	overflow: hidden;
 	border: 0;
 	border-radius: 0.3em;
-	background: #3d3d3d;
+	background: #303030;
 	color: #fff;
 	box-shadow: 0 0.2em 8em rgb(0 0 0 / 40%);
 }
@@ -301,12 +302,12 @@ dialog[open] {
 }
 
 dialog::backdrop {
-	background: rgb(80 80 80 / 80%);
+	background: rgb(0 0 0 / 80%);
 }
 
 dialog h2 {
 	flex: none;
-	background: #000;
+	background: #393939;
 	padding: 0.5em 1em;
 }
 
@@ -329,9 +330,36 @@ dialog :is(input, select, button):focus-visible,
 	outline-offset: 2px;
 }
 
-dialog label > span {
+dialog label > span:first-child {
 	display: block;
 	font-size: 87.5%;
+}
+
+.color-sample {
+	position: relative;
+	display: block;
+}
+
+#color-editor .color-sample input {
+	padding-inline-start: 2.5em;
+}
+
+.color-swatch {
+	position: absolute;
+	inset-inline-start: 0.75em;
+	inset-block-start: 50%;
+	transform: translateY(-50%);
+	width: 1.1em;
+	aspect-ratio: 1;
+	border: 1px solid #b0b0b0;
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	button, #sidebar a, #sprite-list li {
+		transition: background-color 0.3s, color 0.3s;
+	}
 }
 
 dialog fieldset,
@@ -401,6 +429,8 @@ dialog fieldset legend {
 }
 
 button:disabled {
+	background: #494949;
+	color: #b8b8b8;
 	cursor: default;
 }
 

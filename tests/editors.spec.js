@@ -60,6 +60,7 @@ test('applies and clears color and stroke replacements from the original SVG val
 	const color = await openEditor(page, 'Color editor')
 	const red = color.getByRole('group', {name: 'Color edit'}).first()
 	await expect(red.getByLabel('Original')).toHaveValue('red')
+	await expect(red.locator('.color-swatch')).toHaveCSS('background-color', 'rgb(255, 0, 0)')
 	await red.getByLabel('Replacement').fill('blue')
 	await color.getByRole('button', {name: 'Apply'}).click()
 
