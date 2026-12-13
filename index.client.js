@@ -1,803 +1,486 @@
-var COLOR_STYLE_ATTRIBUTES = new Set([
-	'color',
-	'fill',
-	'stop-color',
-	'stroke',
-])
-var STYLES_TO_MAKE_OVERRIDABLE = [
-	...COLOR_STYLE_ATTRIBUTES,
-	'stroke-width',
-	'fill-opacity',
-	'fill-rule',
-	'stroke-linecap',
-	'stroke-linejoin',
-	'stroke-miterlimit',
-	'stroke-opacity',
-]
-var DEFAULT_ATTRIBUTE_VALUE_BY_ELEMENT = {
-	fill: {
-		animate: 'remove',
-		animateMotion: 'remove',
-		animateTransform: 'remove',
-		circle: 'black',
-		ellipse: 'black',
-		path: 'black',
-		polygon: 'black',
-		polyline: 'black',
-		rect: 'black',
-		set: 'remove',
-		text: 'black',
-		textPath: 'black',
-		tref: 'black',
-		tspan: 'black',
-	},
+import {buildSpritesheet, parseSprite, validReplacement, validVariable} from './svg.js'
+import {editName, emptyProject, nameFromFile, readProject, serializeProject, symbolNames, validateSymbolName} from './project.js'
+
+const sidebar = document.getElementById('sidebar')
+const intro = document.getElementById('intro')
+const spriteList = document.getElementById('sprite-list')
+const downloadLink = document.getElementById('download-spritesheet')
+const status = document.getElementById('project-status')
+const storageStatus = document.getElementById('storage-status')
+const selectionStatus = document.getElementById('selection-status')
+const previewStyle = document.getElementById('custom-styles').sheet.cssRules[0].style
+const spriteTemplate = document.getElementById('sprite-template').content.firstElementChild
+const spritePicker = document.getElementById('sprite-picker')
+const projectPicker = document.getElementById('project-picker')
+const rows = new Map()
+const selection = new Set()
+let project = emptyProject()
+let revision = 0
+let openRequest = 0
+let backedUp = true
+let spritesheetUrl
+
+function message(text = '') {
+	status.textContent = text
 }
 
-// State
+function indicateStorageIssue(text = '') {
+	storageStatus.textContent = text
+}
 
-var bus = new EventTarget()
-var sprites = new Map()
-var nameEditList = []
-var colorEditMap = new Map()
-var strokeEditMap = new Map()
-var variableMap = new Map()
+function showDialogError(dialog, text = '') {
+	const error = dialog.querySelector('.editor-error')
+	error.textContent = text
+	error.hidden = !text
+}
 
-// Init
+function wireEditor(action, setup) {
+	const dialog = document.getElementById(action)
+	const form = dialog.querySelector('form')
+	const open = setup(dialog, form)
+	dialog.querySelector('.close').addEventListener('click', () => dialog.close())
+	return () => {
+		showDialogError(dialog)
+		open()
+		dialog.showModal()
+	}
+}
 
-loadLabelState()
-setTimeout(function () {
-	deserializeSpritesheet(localStorage.lastProject)
-	bus.dispatchEvent(new Event('project:init'))
-})
+function appendRow(list, template, focusSelector) {
+	const row = template.cloneNode(true)
+	list.append(row)
+	if (focusSelector) row.querySelector(focusSelector).focus()
+	return row
+}
 
-// Event bindings
+function removeRow(event, list, addButton, onRemove) {
+	const button = event.target.closest('fieldset button')
+	if (!button) return
+	const row = button.closest('fieldset')
+	const next = row.nextElementSibling || row.previousElementSibling
+	row.remove()
+	const nextFocus = next?.querySelector('button') || addButton
+	nextFocus.focus()
+	onRemove?.()
+}
 
-document.body.addEventListener('click', triggerToolbarAction)
-bus.addEventListener('action:add-sprites', openAddSpriteWindow)
-bus.addEventListener('action:select-all', selectAllSprites)
-bus.addEventListener('action:deselect-all', deselectAllSprites)
-bus.addEventListener('action:save-project', saveProject)
-bus.addEventListener('action:open-project', openOpenProjectWindow)
-bus.addEventListener('action:new-project', startNewProject)
-bus.addEventListener('action:toggle-labels', toggleLabels)
-bus.addEventListener('action:delete-selection', deleteSelection)
-bus.addEventListener('sprites:add', drawSpritesheet)
-bus.addEventListener('sprites:delete', drawSpritesheet)
-bus.addEventListener('sprites:add', toggleMenuButtons)
-bus.addEventListener('sprites:delete', toggleMenuButtons)
-bus.addEventListener('project:init', drawSpritesheet)
-bus.addEventListener('project:init', toggleMenuButtons)
-bus.addEventListener('project:init', updateCustomStyles)
-bus.addEventListener('project:load', toggleMenuButtons)
-bus.addEventListener('project:load', drawSpritesheet)
-bus.addEventListener('name-edit:apply', drawSpritesheet)
-bus.addEventListener('color-edit:apply', drawSpritesheet)
-bus.addEventListener('stroke-edit:apply', drawSpritesheet)
-bus.addEventListener('variable-edit:apply', updateCustomStyles)
-bus.addEventListener('sprites:add', saveSpritesheet)
-bus.addEventListener('sprites:delete', saveSpritesheet)
-bus.addEventListener('project:load', saveSpritesheet)
-bus.addEventListener('name-edit:apply', saveSpritesheet)
-bus.addEventListener('color-edit:apply', saveSpritesheet)
-bus.addEventListener('stroke-edit:apply', saveSpritesheet)
-bus.addEventListener('variable-edit:apply', saveSpritesheet)
+const openNameEditor = wireEditor('name-editor', (dialog, form) => {
+	const list = form.querySelector('.edit-list')
+	const template = list.firstElementChild.cloneNode(true)
+	const addButton = form.querySelector('.add-edit')
+	const test = dialog.querySelector('.name-test')
+	const result = dialog.querySelector('.test-result')
 
-// Custom elements
+	function setLabels(row) {
+		const action = row.elements.action.value
+		row.querySelector('[data-parameter="first"]').textContent =
+			action === 'rp' ? 'Search for' : action.endsWith('p') ? 'Prefix' : 'Suffix'
+		row.elements.param2.closest('label').hidden = action !== 'rp'
+	}
 
-customElements.define('x-name-edit', class extends HTMLElement {
-	connectedCallback() {
-		var this_ = this
-		var $select = this.querySelector('select')
-		var $firstParam = this.querySelector('label:nth-of-type(2)')
-		var $secondParam = this.querySelector('label:last-of-type')
-		var $removeButton = this.querySelector('button')
+	function getEdits() {
+		return [...list.children].map(row => [
+			row.elements.action.value, row.elements.param1.value, row.elements.param2.value,
+		]).filter(([, parameter]) => parameter)
+	}
 
-		configureEditInputs()
+	function updateTest() {
+		result.value = editName(test.value, getEdits())
+	}
 
-		this.querySelector('select').addEventListener('change', configureEditInputs)
-		$removeButton.addEventListener('click', removeSelf)
-
-		function configureEditInputs() {
-			switch ($select.value) {
-				case 'sp':
-					$firstParam.firstElementChild.textContent = 'Prefix'
-					$secondParam.hidden = true
-					break
-				case 'ss':
-					$firstParam.firstElementChild.textContent = 'Suffix'
-					$secondParam.hidden = true
-					break
-				case 'ap':
-					$firstParam.firstElementChild.textContent = 'Prefix'
-					$secondParam.hidden = true
-					break
-				case 'as':
-					$firstParam.firstElementChild.textContent = 'Suffix'
-					$secondParam.hidden = true
-					break
-				case 'rp':
-					$firstParam.firstElementChild.textContent = 'Search for'
-					$secondParam.firstElementChild.textContent = 'Replace with'
-					$secondParam.hidden = false
-					break
-			}
+	addButton.addEventListener('click', () => {
+		setLabels(appendRow(list, template, 'select'))
+		updateTest()
+	})
+	list.addEventListener('click', event => removeRow(event, list, addButton, updateTest))
+	dialog.addEventListener('input', updateTest)
+	list.addEventListener('change', event => {
+		if (event.target.name === 'action') setLabels(event.target.closest('fieldset'))
+		updateTest()
+	})
+	form.addEventListener('submit', event => {
+		event.preventDefault()
+		const edits = getEdits()
+		let names
+		try {
+			names = symbolNames(project.sprites, edits)
+		} catch (error) {
+			showDialogError(dialog, error.message)
+			return
 		}
+		project.nameEdits = edits
+		dialog.close()
+		projectChanged(names)
+	})
 
-		function removeSelf() {
-			this_.remove()
+	return () => {
+		list.replaceChildren()
+		for (const [action, first, second] of project.nameEdits.length ? project.nameEdits : [['sp', '', '']]) {
+			const row = appendRow(list, template)
+			row.elements.action.value = action
+			row.elements.param1.value = first
+			row.elements.param2.value = second
+			setLabels(row)
 		}
+		test.value = project.sprites.keys().next().value ?? 'sprite-name'
+		updateTest()
 	}
 })
 
-customElements.define('x-name-editor', class extends HTMLElement {
-	connectedCallback() {
-		var $dialog = this.querySelector('dialog')
-		var $form = this.querySelector('form')
-		var $nameEditList = this.querySelector('.edit-list')
-		var $nameTest = this.querySelector('.name-test')
-		var $testResult = this.querySelector('.test-result')
-		var $nameTemplate = $nameEditList.firstElementChild.cloneNode(true)
-		var $addEdit = this.querySelector('.add-edit')
-		var $close = this.querySelector('.close')
-
-		bus.addEventListener('action:name-editor', openDialog)
-		bus.addEventListener('project:init', updateFormFields)
-		bus.addEventListener('project:load', updateFormFields)
-		this.addEventListener('input', applyEditToTest)
-		this.addEventListener('change', applyEditToTest)
-		$form.addEventListener('submit', applyNameEdits)
-		$addEdit.addEventListener('click', addEditToEditList)
-		$close.addEventListener('click', closeDialog)
-
-		function openDialog() {
-			$dialog.showModal()
-		}
-
-		function closeDialog() {
-			$dialog.close()
-		}
-
-		function updateFormFields() {
-			var nameEdits = [...nameEditList]
-
-			for (var i = 0; i < nameEdits.length; i++) {
-				var [action, param1, param2] = nameEdits[i]
-				var $name = $nameEditList.children[i]
-				if (!$name) {
-					$name = $nameTemplate.cloneNode(true)
-					$nameEditList.append($name)
+function attributeEditor(action, attribute, stateKey, property) {
+	return wireEditor(action, (dialog, form) => {
+		const list = form.querySelector('[data-replacements]')
+		const template = list.firstElementChild.cloneNode(true)
+		form.addEventListener('submit', event => {
+			event.preventDefault()
+			// Retain saved rules for values that are absent from the current sprite list.
+			const edits = new Map(project[stateKey])
+			for (const row of list.children) {
+				const original = row.elements.original.value
+				const value = row.elements.replacement.value.trim()
+				if (value && !validReplacement(property, value)) {
+					showDialogError(dialog, 'Enter a valid replacement for "' + original + '".')
+					row.elements.replacement.focus()
+					return
 				}
-				$name.querySelector('[name=action]').value = action
-				$name.querySelector('[name=param1]').value = param1
-				$name.querySelector('[name=param2]').value = param2
+				if (value) edits.set(original, value)
+				else edits.delete(original)
 			}
-
-			for (; i < $nameEditList.length; i++)
-				$nameEditList.lastElementChild.remove()
-		}
-
-		function applyNameEdits(ev) {
-			ev.preventDefault()
-			nameEditList = createEditList()
-			$dialog.close()
-			bus.dispatchEvent(new Event('name-edit:apply'))
-		}
-
-		function addEditToEditList() {
-			var edit = $nameTemplate.cloneNode(true)
-			$nameEditList.append(edit)
-		}
-
-		function applyEditToTest(ev) {
-			var editList = createEditList()
-			var testText = $nameTest.value
-			for (var [action, ...params] of editList) testText = editFunctions[action](...params)(testText)
-			$testResult.value = testText
-		}
-
-		function createEditList() {
-			var formData = new FormData($form)
-
-			var actionList = formData.getAll('action')
-			var paramList1 = formData.getAll('param1')
-			var paramList2 = formData.getAll('param2')
-			var editList = []
-
-			for (var i = 0; i < actionList.length; i++) {
-				var action = actionList[i]
-				var param1 = paramList1[i]
-				var param2 = paramList2[i]
-				if (!param1) continue
-				editList.push([action, param1, param2])
-			}
-
-			return editList
-		}
-	}
-})
-
-customElements.define('x-color-editor', class extends HTMLElement {
-	connectedCallback() {
-		var $dialog = this.querySelector('dialog')
-		var $form = this.querySelector('form')
-		var $colorEditList = this.querySelector('.color-edit-list')
-		var $closeButton = this.querySelector('.close')
-
-		bus.addEventListener('action:color-editor', openDialog)
-		bus.addEventListener('sprites:add', updateFormFields)
-		bus.addEventListener('sprites:delete', updateFormFields)
-		bus.addEventListener('project:init', updateFormFields)
-		bus.addEventListener('project:load', updateFormFields)
-		$form.addEventListener('submit', applyEdits)
-		$closeButton.addEventListener('click', closeDialog)
-
-		function openDialog() {
-			$dialog.showModal()
-		}
-
-		function closeDialog() {
-			$dialog.close()
-		}
-
-		function applyEdits(ev) {
-			ev.preventDefault()
-			colorEditMap = collectEditsFromEditList($form)
-			$dialog.close()
-			bus.dispatchEvent(new Event('color-edit:apply'))
-		}
-
-		function updateFormFields() {
-			populateEditList($colorEditList, 'colors', colorEditMap)
-		}
-	}
-})
-
-customElements.define('x-stroke-editor', class extends HTMLElement {
-	connectedCallback() {
-		var $dialog = this.querySelector('dialog')
-		var $form = this.querySelector('form')
-		var $strokeEditList = this.querySelector('.stroke-edit-list')
-		var $closeButton = this.querySelector('.close')
-
-		bus.addEventListener('action:stroke-editor', openDialog)
-		bus.addEventListener('sprites:add', updateFormFields)
-		bus.addEventListener('sprites:delete', updateFormFields)
-		bus.addEventListener('project:init', updateFormFields)
-		bus.addEventListener('project:load', updateFormFields)
-		$form.addEventListener('submit', applyEdits)
-		$closeButton.addEventListener('click', closeDialog)
-
-		function openDialog() {
-			$dialog.showModal()
-		}
-
-		function closeDialog() {
-			$dialog.close()
-		}
-
-		function applyEdits(ev) {
-			ev.preventDefault()
-			strokeEditMap = collectEditsFromEditList($form)
-			$dialog.close()
-			bus.dispatchEvent(new Event('stroke-edit:apply'))
-		}
-
-		function updateFormFields() {
-			populateEditList($strokeEditList, 'strokes', strokeEditMap)
-		}
-	}
-})
-
-customElements.define('x-variable-editor', class extends HTMLElement {
-	connectedCallback() {
-		var $form = this.querySelector('form')
-		var $closeButton = this.querySelector('.close')
-		var $addVariableButton = this.querySelector('.add-variable')
-		var $dialog = this.querySelector('dialog')
-		var $variableList = this.querySelector('.variable-list')
-		var $variableTemplate = $variableList.firstElementChild.cloneNode(true)
-
-		bus.addEventListener('action:variable-editor', openDialog)
-		bus.addEventListener('project:init', updateFormFields)
-		bus.addEventListener('project:load', updateFormFields)
-		$form.addEventListener('submit', applyVariables)
-		$form.addEventListener('click', removeVariable)
-		$closeButton.addEventListener('click', closeDialog)
-		$addVariableButton.addEventListener('click', addVariable)
-
-		function openDialog() {
-			$dialog.showModal()
-		}
-
-		function closeDialog() {
-			$dialog.close()
-		}
-
-		function updateFormFields() {
-			var variables = [...variableMap]
-
-			for (var i = 0; i < variables.length; i++) {
-				var [name, value] = variables[i]
-				var $variable = $variableList.children[0]
-				if (!$variable) {
-					$variable = $variableTemplate.cloneNode(true)
-					$variableList.append($variable)
-				}
-				$variable.querySelector('[name=name]').value = name
-				$variable.querySelector('[name=value]').value = value
-			}
-
-			for (; i < $variableList.length; i++)
-				$variableList.lastElementChild.remove()
-		}
-
-		function applyVariables(ev) {
-			ev.preventDefault()
-			var formData = new FormData($form)
-			var names = formData.getAll('name')
-			var values = formData.getAll('value')
-
-			variableMap = new Map()
-			for (var i = 0; i < names.length; i++) {
-				var name = names[i]
-				var value = values[i]
-				if (!name || !value) continue
-				variableMap.set(name, value)
-			}
-
-			closeDialog()
-			bus.dispatchEvent(new Event('variable-edit:apply'))
-		}
-
-		function addVariable() {
-			var $variable = $variableTemplate.cloneNode(true)
-			$variable.querySelector('[name=name]').value = ''
-			$variable.querySelector('[name=value]').value = ''
-			$variableList.append($variable)
-		}
-
-		function removeVariable(ev) {
-			ev.target.closest('button')?.closest('fieldset')?.remove()
-		}
-	}
-})
-
-// Event handlers
-
-function triggerToolbarAction(ev) {
-	var $button = ev.target.closest('button[data-action]')
-	if (!$button) return
-	bus.dispatchEvent(new Event('action:' + $button.dataset.action))
-}
-
-function selectAllSprites() {
-	for (var $checkbox of document.querySelectorAll('input[name="sprite-name"]:not(:checked)'))
-		$checkbox.checked = true
-}
-
-function deselectAllSprites() {
-	for (var $checkbox of document.querySelectorAll('input[name="sprite-name"]:checked'))
-		$checkbox.checked = false
-}
-
-function deleteSelection(ev) {
-	var selectedSpriteNames = new FormData(document.getElementById('selection')).getAll('sprite-name')
-	for (var spriteName of selectedSpriteNames) sprites.delete(spriteName)
-	console.assert(sprites.size == 0, 'Deleted all sprites')
-	bus.dispatchEvent(new Event('sprites:delete'))
-}
-
-function openAddSpriteWindow() {
-	var $tempInput = document.createElement('input')
-	$tempInput.type = 'file'
-	$tempInput.accept = 'image/svg+xml'
-	$tempInput.multiple = true
-	$tempInput.addEventListener('change', addSpriteFiles)
-	$tempInput.click()
-}
-
-function addSpriteFiles(ev) {
-	var fileList = ev.target.files
-	var spritesLoaded = []
-	for (let file of fileList) {
-		let reader = new FileReader()
-		reader.addEventListener('load', function () {
-			var sprite = createSprite(file.name.replace(/\.svg$/, ''), reader.result)
-
-			spritesLoaded.push(sprite)
-			if (spritesLoaded.length == fileList.length) {
-				for (var sprite of spritesLoaded) sprites.set(sprite.name, sprite)
-				console.assert(sprites.size >= spritesLoaded.length, 'Added sprites')
-				bus.dispatchEvent(new Event('sprites:add'))
-			}
+			project[stateKey] = edits
+			dialog.close()
+			projectChanged()
 		})
-		reader.readAsText(file)
-	}
-}
-
-function startNewProject() {
-	sprites = new Map()
-	nameEditList = []
-	colorEditMap = new Map()
-	strokeEditMap = new Map()
-	bus.dispatchEvent(new Event('sprites:delete'))
-}
-
-function toggleLabels(toggle) {
-	var $sidebar = document.getElementById('sidebar')
-	$sidebar.toggleAttribute('data-nolabel')
-	localStorage.nolabel = $sidebar.hasAttribute('data-nolabel')
-}
-
-function loadLabelState() {
-	document.getElementById('sidebar').toggleAttribute('data-nolabel', localStorage.nolabel == 'true')
-}
-
-function drawSpritesheet() {
-	var $intro = document.getElementById('intro')
-	var $spriteList = document.getElementById('sprite-list')
-	var $downloadLink = document.getElementById('download-spritesheet')
-
-	$spriteList.hidden = !sprites.size
-	$intro.hidden = sprites.size
-
-	if (!sprites.size) {
-		// Performance optimization when clearing sprites
-		$spriteList.replaceChildren()
-		$downloadLink.removeAttribute('href')
-		return
-	}
-
-	// Create a new blank SVG document
-	var $spritesheetDocument = new DOMParser().parseFromString(
-		`<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg"><defs></defs></svg>`,
-		'image/svg+xml',
-	)
-	var $spritesheetDefs = $spritesheetDocument.querySelector('defs')
-
-	// Apply name edit
-	var nameEditFunctionList = []
-	for (var [action, param1, param2] of nameEditList)
-		nameEditFunctionList.push(editFunctions[action](param1, param2))
-
-	var spriteNameList = []
-
-	// Parse and process all sprites
-	for (var [name, sprite] of sprites) {
-		var editedName = name
-		for (var edit of nameEditFunctionList) editedName = edit(editedName)
-		spriteNameList.push({editedName, name})
-
-		applyEditsToSprite(sprite, 'colors', colorEditMap)
-		applyEditsToSprite(sprite, 'strokes', strokeEditMap)
-
-		var $spriteDocument = sprite.document
-
-		// Copy the contents of the defs to the spritesheet defs
-		for (var $defs of $spriteDocument.querySelectorAll('defs'))
-			for (var $defChild of $defs.childNodes)
-				$spritesheetDefs.append($defChild.cloneNode(true))
-
-		// Copy the actual graphics into a symbol
-		var $spriteSymbol = $spritesheetDocument.createElementNS('http://www.w3.org/2000/svg', 'symbol')
-		$spriteSymbol.id = editedName
-		for (var $graphicNode of $spriteDocument.querySelectorAll('svg > :not(defs)'))
-			$spriteSymbol.append($graphicNode.cloneNode(true))
-		$spriteSymbol.setAttribute('viewBox', $spriteDocument.querySelector('svg').getAttribute('viewBox'))
-		$spriteSymbol.setAttribute('style', $spriteDocument.querySelector('svg').getAttribute('style'))
-
-		// Append the sprite to the spritesheet
-		$spritesheetDefs.append($spriteSymbol)
-	}
-
-	spriteNameList.sort()
-
-	// Draw the spritesheet in the list
-	var spritesheetURL = URL.createObjectURL(new Blob([$spritesheetDocument.documentElement.outerHTML], {type: 'image/svg+xml'}))
-	for (var i = 0; i < spriteNameList.length; i++) {
-		var {editedName, name} = spriteNameList[i]
-		var $listItem = $spriteList.children[i]
-		if (!$listItem) {
-			$listItem = document.createElement('li')
-			// language=HTML
-			$listItem.innerHTML = `
-				<label>
-					<span class="checkmark">
-						<input type="checkbox" name="sprite-name" form="selection">
-						<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
-					</span>
-					<span class="icon">
-						<svg>
-							<use/>
-						</svg>
-					</span>
-					<span class="label"></span>
-				</label>
-			`
-			$spriteList.append($listItem)
+		return () => {
+			const values = new Set()
+			for (const sprite of project.sprites.values()) {
+				for (const value of sprite[attribute]) values.add(value)
+			}
+			list.replaceChildren()
+			for (const original of values) {
+				const row = appendRow(list, template)
+				row.elements.original.value = original
+				row.elements.replacement.value = project[stateKey].get(original) ?? ''
+			}
+			const empty = form.querySelector('.editor-empty')
+			empty.hidden = values.size > 0
+			form.querySelector('[type="submit"]').disabled = !values.size
 		}
-		$listItem.querySelector('input').value = name
-		$listItem.querySelector('.icon use').setAttribute('href', spritesheetURL + '#' + editedName)
-		$listItem.querySelector('.label').textContent = editedName
+	})
+}
+
+const openColorEditor = attributeEditor('color-editor', 'colors', 'colorEdits', 'fill')
+const openStrokeEditor = attributeEditor('stroke-editor', 'strokes', 'strokeEdits', 'stroke-width')
+
+const openVariableEditor = wireEditor('variable-editor', (dialog, form) => {
+	const list = form.querySelector('.variable-list')
+	const template = list.firstElementChild.cloneNode(true)
+	const addButton = form.querySelector('.add-variable')
+	addButton.addEventListener('click', () => appendRow(list, template, '[name=name]'))
+	list.addEventListener('click', event => removeRow(event, list, addButton))
+	form.addEventListener('submit', event => {
+		event.preventDefault()
+		const variables = new Map()
+		for (const row of list.children) {
+			const name = row.elements.namedItem('name').value.trim()
+			const value = row.elements.value.value.trim()
+			if (!name && !value) continue
+			if (!validVariable(name, value) || variables.has(name)) {
+				showDialogError(dialog, 'Enter a unique CSS custom property such as --accent and a valid color or stroke value.')
+				row.elements.namedItem('name').focus()
+				return
+			}
+			variables.set(name, value)
+		}
+		project.variables = variables
+		dialog.close()
+		updatePreviewVariables()
+		backedUp = false
+		persistProject()
+	})
+	return () => {
+		list.replaceChildren()
+		for (const [name, value] of project.variables.size ? project.variables : [['', '']]) {
+			const row = appendRow(list, template)
+			row.elements.namedItem('name').value = name
+			row.elements.value.value = value
+		}
+	}
+})
+
+function updatePreviewVariables() {
+	previewStyle.cssText = ''
+	for (const [name, value] of project.variables) previewStyle.setProperty(name, value)
+}
+
+function hasProject() {
+	return Boolean(project.sprites.size || project.nameEdits.length || project.colorEdits.size
+		|| project.strokeEdits.size || project.variables.size)
+}
+
+function updateControls() {
+	const states = {
+		'new-project': hasProject(),
+		'save-project': hasProject(),
+		'select-all': selection.size < project.sprites.size,
+		'deselect-all': selection.size > 0,
+		'delete-selection': selection.size > 0,
+		'name-editor': project.sprites.size > 0,
+		'color-editor': project.sprites.size > 0,
+		'stroke-editor': project.sprites.size > 0,
+		'variable-editor': project.sprites.size > 0,
+	}
+	for (const [action, enabled] of Object.entries(states)) {
+		sidebar.querySelector('[data-action="' + action + '"]').disabled = !enabled
+	}
+	selectionStatus.hidden = !project.sprites.size
+	selectionStatus.textContent = selection.size ? selection.size + ' selected' : project.sprites.size + (project.sprites.size === 1 ? ' sprite' : ' sprites')
+}
+
+function updateSelection() {
+	for (const [name, row] of rows) row.querySelector('input').checked = selection.has(name)
+	updateControls()
+}
+
+function selectAll() {
+	for (const name of project.sprites.keys()) selection.add(name)
+	updateSelection()
+}
+
+function clearSelection() {
+	selection.clear()
+	updateSelection()
+}
+
+function deleteSelection() {
+	const count = selection.size
+	for (const name of selection) project.sprites.delete(name)
+	selection.clear()
+	projectChanged()
+	message('Deleted ' + count + (count === 1 ? ' sprite.' : ' sprites.'))
+	const nextFocus = spriteList.querySelector('input') || intro.querySelector('[data-action="add-sprites"]')
+	nextFocus.focus()
+}
+
+function render(names = symbolNames(project.sprites, project.nameEdits)) {
+	intro.hidden = names.size > 0
+	spriteList.hidden = !names.size
+
+	const previousUrl = spritesheetUrl
+	spritesheetUrl = names.size ? URL.createObjectURL(new Blob([
+		buildSpritesheet(project.sprites, names, project.colorEdits, project.strokeEdits),
+	], {type: 'image/svg+xml'})) : undefined
+
+	for (const [name, row] of rows) {
+		if (names.has(name)) continue
+		row.remove()
+		rows.delete(name)
 	}
 
-	// Clean up the remaining items if any
-	for (; i < $spriteList.children.length; i++)
-		$spriteList.children[i].hidden = true
+	let position = spriteList.firstElementChild
+	for (const [name, outputName] of names) {
+		let row = rows.get(name)
+		if (!row) {
+			row = spriteTemplate.cloneNode(true)
+			row.querySelector('input').value = name
+			rows.set(name, row)
+		}
+		if (row !== position) spriteList.insertBefore(row, position)
+		position = row.nextElementSibling
+		row.querySelector('.icon use').setAttribute('href', spritesheetUrl + '#' + encodeURIComponent(outputName))
+		row.querySelector('.label').textContent = outputName
+	}
 
-	// Set the download URL of the download link
-	$downloadLink.href = spritesheetURL
-	$downloadLink.download = 'spritesheet.svg'
+	if (spritesheetUrl) downloadLink.href = spritesheetUrl
+	else downloadLink.removeAttribute('href')
+	if (previousUrl) URL.revokeObjectURL(previousUrl)
+	updateSelection()
 }
 
-function updateCustomStyles() {
-	var $customStyles = document.getElementById('custom-styles')
-	var stylesheet = '#sprite-list .icon svg {'
-	for (var [name, value] of variableMap)
-		stylesheet += `${name}: ${value};`
-	stylesheet += '}'
-	$customStyles.textContent = stylesheet;
+function persistProject() {
+	try {
+		localStorage.setItem('lastProject', serializeProject(project))
+		indicateStorageIssue()
+	} catch {
+		indicateStorageIssue('Autosave is unavailable. Use Save project to keep a copy.')
+	}
 }
 
-function toggleMenuButtons() {
-	var noSprites = !sprites.size
-	document.querySelector('button[data-action=new-project]').disabled = noSprites
-	document.querySelector('button[data-action=save-project]').disabled = noSprites
-	document.querySelector('button[data-action=select-all]').disabled = noSprites
-	document.querySelector('button[data-action=deselect-all]').disabled = noSprites
-	document.querySelector('button[data-action=delete-selection]').disabled = noSprites
-	document.querySelector('button[data-action=name-editor]').disabled = noSprites
-	document.querySelector('button[data-action=color-editor]').disabled = noSprites
-	document.querySelector('button[data-action=stroke-editor]').disabled = noSprites
-	document.querySelector('button[data-action=variable-editor]').disabled = noSprites
+function projectChanged(names) {
+	render(names)
+	backedUp = false
+	persistProject()
+}
+
+function replaceProject(next) {
+	project = next
+	revision++
+	openRequest++
+	selection.clear()
+	updatePreviewVariables()
+	projectChanged()
+}
+
+function confirmReplacement() {
+	return backedUp || !hasProject() || confirm('Replace the current project? Save a project file first if you want to keep a copy.')
+}
+
+function newProject() {
+	if (!confirmReplacement()) return
+	replaceProject(emptyProject())
+	backedUp = true
+	message('Started a new project.')
+	intro.querySelector('[data-action="add-sprites"]').focus()
 }
 
 function saveProject() {
-	var projectData = serializeSpritesheet()
-	var url = URL.createObjectURL(new Blob([JSON.stringify(projectData)], {type: 'application/json'}))
-	var $temporaryLink = document.createElement('a')
-	$temporaryLink.href = url
-	$temporaryLink.download = 'svgspirit-project.json'
-	$temporaryLink.click()
+	const url = URL.createObjectURL(new Blob([serializeProject(project)], {type: 'application/json'}))
+	const download = document.createElement('a')
+	download.href = url
+	download.download = 'svgspirit-project.json'
+	document.body.append(download)
+	download.click()
+	download.remove()
+	// Allow the browser time to start reading the file before releasing its URL.
+	setTimeout(() => URL.revokeObjectURL(url), 30_000)
+	backedUp = true
 }
 
-function openOpenProjectWindow() {
-	var $tempInput = document.createElement('input')
-	$tempInput.type = 'file'
-	$tempInput.accept = 'application/json'
-	$tempInput.multiple = true
-	$tempInput.addEventListener('change', loadProject)
-	$tempInput.click()
+function pickFile(picker) {
+	picker.value = ''
+	picker.click()
 }
 
-function loadProject(ev) {
-	var file = ev.target.files[0]
-	var reader = new FileReader()
-	reader.addEventListener('load', function () {
-		try {
-			deserializeSpritesheet(reader.result)
-		}
-		catch (e) {
-			alert('The file is corrupt or otherwise malformed. Please use a different file.')
+async function openProject() {
+	const [file] = projectPicker.files
+	if (!file) return
+	const request = ++openRequest
+	message('Opening ' + file.name + '…')
+	try {
+		const loaded = readProject(await file.text())
+		if (request !== openRequest) return
+		if (!confirmReplacement()) {
+			message('Kept the current project.')
 			return
 		}
-		bus.dispatchEvent(new Event('project:load'))
-	})
-	reader.readAsText(file)
-}
-
-// Sprite data
-
-function saveSpritesheet() {
-	var projectData = serializeSpritesheet()
-	localStorage.lastProject = JSON.stringify(projectData)
-}
-
-function serializeSpritesheet() {
-	var projectData = {
-		sprites: {},
-		nameEditList: [...nameEditList],
-		colorEditMap: [...colorEditMap],
-		variableMap: [...variableMap],
-	}
-
-	for (var [name, sprite] of sprites)
-		projectData.sprites[name] = {content: sprite.content}
-
-	return projectData
-}
-
-function deserializeSpritesheet(json) {
-	if (!json) return
-	var data = JSON.parse(json)
-	nameEditList = data.nameEditList
-	colorEditMap = new Map(data.colorEditMap)
-	variableMap = new Map(data.variableMap)
-	sprites = new Map()
-	for (var name in data.sprites) {
-		var {content} = data.sprites[name]
-		sprites.set(name, createSprite(name, content))
+		replaceProject(loaded.project)
+		backedUp = !loaded.renamed.length
+		message(['Opened ' + file.name + '.', ...loaded.renamed].join('\n'))
+	} catch (error) {
+		if (request === openRequest) message('Could not open ' + file.name + '. ' + error.message)
 	}
 }
 
-function createSprite(name, content) {
-	var sprite = {
-		name,
-		content,
-		document: new DOMParser().parseFromString(content, 'image/svg+xml'),
-		markedForExport: true,
-		colors: new MultiMap(),
-		strokes: new MultiMap(),
+async function addSprites() {
+	const files = [...spritePicker.files]
+	if (!files.length) return
+	const startingRevision = revision
+	message('Importing ' + files.length + (files.length === 1 ? ' SVG…' : ' SVGs…'))
+	const results = await Promise.allSettled(files.map(async file => parseSprite(await file.text())))
+	if (revision !== startingRevision) return
+
+	const names = symbolNames(project.sprites, project.nameEdits)
+	const usedNames = new Set(names.values())
+	const details = []
+	let imported = 0
+	for (const [index, result] of results.entries()) {
+		const file = files[index]
+		if (result.status === 'rejected') {
+			details.push(file.name + ': ' + result.reason.message)
+			continue
+		}
+		const base = nameFromFile(file.name)
+		let name = base
+		for (let number = 2; project.sprites.has(name); number++) name = base + '-' + number
+		const output = editName(name, project.nameEdits)
+		try {
+			validateSymbolName(output)
+			if (usedNames.has(output)) throw new Error('The current name edits produce a duplicate symbol "' + output + '".')
+		} catch (error) {
+			details.push(file.name + ': ' + error.message)
+			continue
+		}
+
+		project.sprites.set(name, result.value)
+		names.set(name, output)
+		usedNames.add(output)
+		imported++
+		if (name !== file.name.replace(/\.svg$/i, '')) details.push(file.name + ' was added as ' + name + '.')
 	}
+	if (imported) projectChanged(names)
+	message(['Imported ' + imported + ' of ' + files.length + (files.length === 1 ? ' SVG.' : ' SVGs.'), ...details].join('\n'))
+}
 
-	// Pre-process the SVG nodes and index colors
-	var walker = sprite.document.createTreeWalker(sprite.document.documentElement, NodeFilter.SHOW_ELEMENT)
-	var currentNode
-	while (currentNode = walker.nextNode()) {
-		for (var attributeName of STYLES_TO_MAKE_OVERRIDABLE) {
-			if (currentNode.style.getPropertyValue(attributeName)) {
-				// Convert style properties to attributes because they have lower priority,
-				// and thus makes them easier to override in the application stylesheet.
-				currentNode.setAttribute(attributeName, currentNode.style.getPropertyValue(attributeName))
-				currentNode.style.removeProperty(attributeName)
-			}
-			if (!currentNode.hasAttribute(attributeName)) {
-				var defaultValue = DEFAULT_ATTRIBUTE_VALUE_BY_ELEMENT[attributeName]?.[currentNode.tagName.toLowerCase()]
-				if (defaultValue) currentNode.setAttribute(attributeName, defaultValue)
-			}
-			if (currentNode.hasAttribute(attributeName)) {
-				if (COLOR_STYLE_ATTRIBUTES.has(attributeName))
-					var attributeCategory = sprite.colors
-				else if (attributeName == 'stroke-width')
-					var attributeCategory = sprite.strokes
-				else continue
+function setToolbarLabels(hidden) {
+	sidebar.toggleAttribute('data-nolabel', hidden)
+	const toggle = sidebar.querySelector('[data-action="toggle-labels"]')
+	toggle.querySelector('span').textContent = hidden ? 'Show labels' : 'Hide labels'
+}
 
-				var attributeNode = currentNode.getAttributeNode(attributeName)
-				var value = attributeNode.value
-				attributeCategory.append(value, attributeNode)
-				attributeNode.originalValue = value
-			}
+function toggleToolbarLabels() {
+	const hidden = !sidebar.hasAttribute('data-nolabel')
+	setToolbarLabels(hidden)
+	try {
+		localStorage.setItem('nolabel', String(hidden))
+	} catch {
+		// The toolbar still toggles when preferences cannot be stored.
+	}
+}
+
+const actions = {
+	'add-sprites': () => pickFile(spritePicker),
+	'select-all': selectAll,
+	'deselect-all': clearSelection,
+	'delete-selection': deleteSelection,
+	'new-project': newProject,
+	'open-project': () => pickFile(projectPicker),
+	'save-project': saveProject,
+	'toggle-labels': toggleToolbarLabels,
+	'name-editor': openNameEditor,
+	'color-editor': openColorEditor,
+	'stroke-editor': openStrokeEditor,
+	'variable-editor': openVariableEditor,
+}
+
+document.body.addEventListener('click', event => {
+	const button = event.target.closest('button[data-action]')
+	if (button && !button.disabled) actions[button.dataset.action]?.()
+})
+spriteList.addEventListener('change', event => {
+	const checkbox = event.target
+	if (checkbox.checked) selection.add(checkbox.value)
+	else selection.delete(checkbox.value)
+	updateControls()
+})
+spritePicker.addEventListener('change', addSprites)
+projectPicker.addEventListener('change', openProject)
+
+try {
+	setToolbarLabels(localStorage.getItem('nolabel') === 'true')
+	const saved = localStorage.getItem('lastProject')
+	if (saved) {
+		try {
+			const loaded = readProject(saved)
+			project = loaded.project
+			if (loaded.renamed.length) message(loaded.renamed.join('\n'))
+			backedUp = !hasProject()
+		} catch (error) {
+			message('Could not restore the autosaved project. ' + error.message)
 		}
 	}
-
-	return sprite
+} catch {
+	indicateStorageIssue('Autosave is unavailable. Use Save project to keep a copy.')
 }
+updatePreviewVariables()
+render()
 
-// Editor functions
-
-var editFunctions = {
-	sp: createPrefixRemover,
-	ss: createSuffixRemover,
-	ap: createPrefixAdder,
-	as: createSuffixAdder,
-	rp: createReplacer,
-}
-
-function createPrefixRemover(prefix) {
-	var prefixRe = new RegExp('^' + escapeRegExp(prefix))
-	return function (text) {
-		return text.replace(prefixRe, '')
+const viewport = window.visualViewport
+if (viewport) {
+	function updateDialogViewport() {
+		const style = document.documentElement.style
+		style.setProperty('--visible-height', viewport.height + 'px')
+		style.setProperty('--visible-top', viewport.offsetTop + 'px')
 	}
-}
-
-function createSuffixRemover(suffix) {
-	var suffixRe = new RegExp(escapeRegExp(suffix) + '$')
-	return function (text) {
-		return text.replace(suffixRe, '')
-	}
-}
-
-function createPrefixAdder(prefix) {
-	return function (text) {
-		return prefix + text
-	}
-}
-
-function createSuffixAdder(suffix) {
-	return function (text) {
-		return text + suffix
-	}
-}
-
-function createReplacer(searchFor, replaceWith) {
-	var searchRe = new RegExp(escapeRegExp(searchFor), 'g')
-	return function (text) {
-		return text.replace(searchRe, replaceWith)
-	}
-}
-
-function populateEditList($list, attributeKey, attributeEditMap) {
-	var attributeMap = new MultiMap()
-	for (var sprite of sprites.values())
-		attributeMap.merge(sprite[attributeKey])
-	var attributeValues = [...attributeMap.keys()]
-
-	// Pre-populate form fields
-	for (var i = 0; i < attributeValues.length; i++) {
-		var $item = $list.children[i]
-		var originalValue = attributeValues[i]
-		var replacementValue = attributeEditMap.get(originalValue) || ''
-		if (!$item) {
-			$item = $list.children[0].cloneNode(true)
-			$list.append($item)
-		}
-		$item.querySelector('[name=original]').value = originalValue
-		$item.querySelector('[name=replacement]').value = replacementValue
-	}
-
-	// Clean up surplus fields
-	for (; i < $list.length; i++)
-		$list.lastElementChild.remove()
-}
-
-function collectEditsFromEditList($form) {
-	var formData = new FormData($form)
-	var originalList = formData.getAll('original')
-	var replacementList = formData.getAll('replacement')
-	var editMap = new Map()
-
-	for (var i = 0; i < originalList.length; i++) {
-		var original = originalList[i]
-		var replacement = replacementList[i]
-		if (replacement) editMap.set(original, replacement)
-	}
-
-	return editMap
-}
-
-function applyEditsToSprite(sprite, attributeKey, attributeEditMap) {
-	for (var [originalValue, replacementValue] of attributeEditMap) {
-		var attributeNodeList = sprite[attributeKey].get(originalValue)
-		for (var attributeNode of attributeNodeList)
-			attributeNode.value = replacementValue
-	}
-}
-
-// Misc
-
-function escapeRegExp(text) {
-	return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')
-}
-
-class MultiMap {
-	#map
-
-	constructor() {
-		this.#map = new Map()
-	}
-
-	get(key) {
-		return this.#map.get(key) || []
-	}
-
-	set(key, value) {
-		this.#map.set(key, value)
-	}
-
-	append(key, ...values) {
-		var existingValues = this.get(key)
-		existingValues.push(...values)
-		this.set(key, existingValues)
-	}
-
-	has(key) {
-		return this.#map.has(key)
-	}
-
-	keys() {
-		return this.#map.keys()
-	}
-
-	entries() {
-		return this.#map.entries()
-	}
-
-	merge(other) {
-		for (var [key, values] of other.entries())
-			this.append(key, ...values)
-	}
-
-	[Symbol.iterator]() {
-		return this.#map[Symbol.iterator]()
-	}
+	viewport.addEventListener('resize', updateDialogViewport)
+	viewport.addEventListener('scroll', updateDialogViewport)
+	updateDialogViewport()
 }

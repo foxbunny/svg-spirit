@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 		<meta charset="UTF-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 		<meta name="description" content="SVG spritesheet generator">
 
 		<link rel="stylesheet" media="screen" href="index.screen.css">
@@ -12,7 +12,7 @@
 
 		<title>SVG Spirit - SVG spritesheet generator</title>
 
-		<style id="custom-styles"></style>
+		<style id="custom-styles">#sprite-list .icon > svg {}</style>
 	</head>
 	<body>
 		<noscript>
@@ -22,7 +22,7 @@
 			</p>
 		</noscript>
 
-		<div id="sidebar">
+		<aside id="sidebar">
 			<h1 id="logo">SVG Spirit</h1>
 
 			<menu id="spritesheet-actions" aria-label="Application menu">
@@ -35,19 +35,19 @@
 				<li>
 					<button data-action="save-project">
 						<svg aria-hidden="true"><use href="graphics.svg#save"/></svg>
-						<span>Save</span>
+						<span>Save project</span>
 					</button>
 				</li>
 				<li>
 					<button data-action="open-project">
 						<svg aria-hidden="true"><use href="graphics.svg#open"/></svg>
-						<span>Open</span>
+						<span>Open project</span>
 					</button>
 				</li>
 				<li>
-					<a id="download-spritesheet" download>
+					<a id="download-spritesheet" download="spritesheet.svg">
 						<svg aria-hidden="true"><use href="graphics.svg#download"/></svg>
-						<span>Download</span>
+						<span>Export SVG</span>
 					</a>
 				</li>
 			</menu>
@@ -114,230 +114,185 @@
 					</button>
 				</li>
 			</menu>
-		</div>
+		</aside>
 
-		<div id="intro">
-			<h2>Create a SVG spritesheet</h2>
-
-			<p>
-				This application generates SVG spritesheets from individual icon SVG files.
-			</p>
-
-			<div class="cta">
-				<button data-action="add-sprites">
-					<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
-					<span>Add SVGs</span>
-				</button>
-				<span>or</span>
-				<button data-action="open-project">
-					<svg aria-hidden="true"><use href="graphics.svg#open"/></svg>
-					<span>Open a project</span>
-				</button>
+		<main id="workspace">
+			<p id="project-status" class="status" role="status"></p>
+			<p id="storage-status" class="status" role="status"></p>
+			<p id="selection-status" class="status" role="status" hidden></p>
+			<div id="intro">
+				<h2>Create an SVG spritesheet</h2>
+				<p>Combine individual SVG icons into a spritesheet.</p>
+				<div class="cta">
+					<button type="button" data-action="add-sprites">
+						<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
+						<span>Add SVGs</span>
+					</button>
+					<button type="button" data-action="open-project">
+						<svg aria-hidden="true"><use href="graphics.svg#open"/></svg>
+						<span>Open a project</span>
+					</button>
+				</div>
 			</div>
-		</div>
-		<ul id="sprite-list" aria-label="Sprite list" hidden></ul>
+			<ul id="sprite-list" aria-label="Sprite list" hidden></ul>
+		</main>
 
-		<x-name-editor>
-			<dialog id="name-editor">
-				<h2>Name editor</h2>
+		<input id="sprite-picker" type="file" accept=".svg,image/svg+xml" multiple hidden>
+		<input id="project-picker" type="file" accept=".json,application/json" hidden>
 
-				<div>
+		<template id="sprite-template">
+			<li>
+				<label>
+					<span class="checkmark">
+						<input type="checkbox" name="sprite-name">
+						<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
+					</span>
+					<span class="icon">
+						<svg aria-hidden="true"><use/></svg>
+					</span>
+					<span class="label"></span>
+				</label>
+			</li>
+		</template>
+
+		<dialog id="name-editor" aria-labelledby="name-heading">
+			<h2 id="name-heading" tabindex="-1" autofocus>Name editor</h2>
+			<form>
+				<div class="editor-body">
 					<div class="preview">
 						<label>
 							<span>Test name</span>
-							<input class="name-test" type="text" value="sprite-name">
+							<input class="name-test" type="text">
 						</label>
-
 						<label>
 							<span>Test result</span>
-							<input class="test-result" type="text" value="sprite-name" readonly>
+							<input class="test-result" type="text" readonly>
 						</label>
 					</div>
-
-
-					<form>
-						<div class="edit-list">
-							<x-name-edit>
-								<fieldset>
-									<legend>Edit</legend>
-
-									<label>
-										<span>Action</span>
-										<select name="action">
-											<option value="sp" selected>Strip prefix</option>
-											<option value="ss">Strip suffix</option>
-											<option value="ap">Add prefix</option>
-											<option value="as">Add suffix</option>
-											<option value="rp">Replace</option>
-										</select>
-									</label>
-
-									<label>
-										<span>Parameter 1</span>
-										<input type="text" name="param1">
-									</label>
-
-									<label hidden>
-										<span>Parameter 2</span>
-										<input type="text" name="param2">
-									</label>
-
-									<button type="button">
-										<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
-										<span>Remove</span>
-									</button>
-								</fieldset>
-							</x-name-edit>
-						</div>
-
-						<div class="actions">
-							<button class="close" type="button">
-								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
-								Close
+					<div class="edit-list">
+						<fieldset>
+							<legend>Edit</legend>
+							<label>
+								<span>Action</span>
+								<select name="action">
+									<option value="sp" selected>Strip prefix</option>
+									<option value="ss">Strip suffix</option>
+									<option value="ap">Add prefix</option>
+									<option value="as">Add suffix</option>
+									<option value="rp">Replace</option>
+								</select>
+							</label>
+							<label>
+								<span data-parameter="first">Prefix</span>
+								<input type="text" name="param1">
+							</label>
+							<label hidden>
+								<span>Replace with</span>
+								<input type="text" name="param2">
+							</label>
+							<button type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
+								<span>Remove</span>
 							</button>
-							<button class="add-edit" type="button">
-								<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
-								Add more edits
-							</button>
-							<button>
-								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
-								Apply
-							</button>
-						</div>
-					</form>
+						</fieldset>
+					</div>
 				</div>
-			</dialog>
-		</x-name-editor>
+				<p class="editor-error" role="alert" hidden></p>
+				<div class="actions">
+					<button class="close" type="button">Cancel</button>
+					<button class="add-edit" type="button">Add edit</button>
+					<button type="submit">Apply</button>
+				</div>
+			</form>
+		</dialog>
 
-		<x-color-editor>
-			<dialog>
-				<h2>Color editor</h2>
-
-				<form>
-					<div class="color-edit-list">
-						<fieldset class="color-edit">
+		<dialog id="color-editor" aria-labelledby="color-heading">
+			<h2 id="color-heading" tabindex="-1" autofocus>Color editor</h2>
+			<form>
+				<div class="editor-body">
+					<p class="editor-empty" hidden>There are no colors to replace.</p>
+					<div class="color-edit-list" data-replacements>
+						<fieldset>
 							<legend>Color edit</legend>
-
 							<label>
 								<span>Original</span>
-								<x-color-input><input type="text" name="original" readonly></x-color-input>
+								<input type="text" name="original" readonly>
 							</label>
-
 							<label>
 								<span>Replacement</span>
-								<x-color-input><input type="text" name="replacement"></x-color-input>
+								<input type="text" name="replacement">
 							</label>
 						</fieldset>
 					</div>
-
-					<div class="actions">
-						<button class="close" type="button">
-							<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
-							Close
-						</button>
-						<button>
-							<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
-							Apply
-						</button>
-					</div>
-				</form>
-			</dialog>
-		</x-color-editor>
-
-		<x-stroke-editor>
-			<dialog>
-				<h2>Stroke editor</h2>
-
-				<div>
-					<form>
-						<div class="stroke-edit-list">
-							<fieldset class="stroke-edit">
-								<legend>Stroke edit</legend>
-
-								<label>
-									<span>Original</span>
-									<input type="text" name="original" readonly>
-								</label>
-
-								<label>
-									<span>Replacement</span>
-									<input type="text" name="replacement">
-								</label>
-							</fieldset>
-						</div>
-						<div class="actions">
-							<button class="close" type="button">
-								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
-								<span>Close</span>
-							</button>
-							<button>
-								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
-								<span>Apply</span>
-							</button>
-						</div>
-					</form>
 				</div>
-			</dialog>
-		</x-stroke-editor>
+				<p class="editor-error" role="alert" hidden></p>
+				<div class="actions">
+					<button class="close" type="button">Cancel</button>
+					<button type="submit">Apply</button>
+				</div>
+			</form>
+		</dialog>
 
-		<x-variable-editor>
-			<dialog>
-				<h2>Variable editor</h2>
+		<dialog id="stroke-editor" aria-labelledby="stroke-heading">
+			<h2 id="stroke-heading" tabindex="-1" autofocus>Stroke editor</h2>
+			<form>
+				<div class="editor-body">
+					<p class="editor-empty" hidden>There are no stroke widths to replace.</p>
+					<div class="stroke-edit-list" data-replacements>
+						<fieldset>
+							<legend>Stroke edit</legend>
+							<label>
+								<span>Original</span>
+								<input type="text" name="original" readonly>
+							</label>
+							<label>
+								<span>Replacement</span>
+								<input type="text" name="replacement">
+							</label>
+						</fieldset>
+					</div>
+				</div>
+				<p class="editor-error" role="alert" hidden></p>
+				<div class="actions">
+					<button class="close" type="button">Cancel</button>
+					<button type="submit">Apply</button>
+				</div>
+			</form>
+		</dialog>
 
-				<div>
+		<dialog id="variable-editor" aria-labelledby="variable-heading">
+			<h2 id="variable-heading" tabindex="-1" autofocus>Variable editor</h2>
+			<form>
+				<div class="editor-body">
 					<details class="notes">
 						<summary>How to use variables</summary>
-
-						<p>
-							The variable editor can be used to create and edit CSS variables (custom
-							properties) that can be used in the color and stroke editors. These
-							variables do not affect the finished spritesheet in any way. They are
-							used for testing purposes. Once your spritesheet is done, you should
-							create the same variables in your project CSS.
-						</p>
+						<p>Set CSS custom properties to preview color and stroke replacements such as <code>var(--accent)</code>. Define those same properties in the CSS that will use the exported spritesheet.</p>
 					</details>
-
-					<form>
-						<div class="variable-list">
-							<fieldset>
-								<legend>Edit variable</legend>
-
-								<label>
-									<span>Name</span>
-									<input type="text" name="name">
-								</label>
-
-								<label>
-									<span>Value</span>
-									<input type="text" name="value">
-								</label>
-
-								<button type="button">
-									<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
-									<span>Remove</span>
-								</button>
-							</fieldset>
-						</div>
-
-						<div class="actions">
-							<button class="close" type="button">
-								<svg aria-hidden="true"><use href="graphics.svg#close"/></svg>
-								<span>Close</span>
+					<div class="variable-list">
+						<fieldset>
+							<legend>Edit variable</legend>
+							<label>
+								<span>Name</span>
+								<input type="text" name="name" placeholder="--accent">
+							</label>
+							<label>
+								<span>Value</span>
+								<input type="text" name="value">
+							</label>
+							<button type="button">
+								<svg aria-hidden="true"><use href="graphics.svg#delete"/></svg>
+								<span>Remove</span>
 							</button>
-							<button class="add-variable" type="button">
-								<svg aria-hidden="true"><use href="graphics.svg#plus"/></svg>
-								<span>Add variable</span>
-							</button>
-							<button>
-								<svg aria-hidden="true"><use href="graphics.svg#checkmark"/></svg>
-								<span>Apply</span>
-							</button>
-						</div>
-					</form>
+						</fieldset>
+					</div>
 				</div>
-			</dialog>
-		</x-variable-editor>
-
-		<form id="selection"></form>
+				<p class="editor-error" role="alert" hidden></p>
+				<div class="actions">
+					<button class="close" type="button">Cancel</button>
+					<button class="add-variable" type="button">Add variable</button>
+					<button type="submit">Apply</button>
+				</div>
+			</form>
+		</dialog>
 	</body>
 </html>
