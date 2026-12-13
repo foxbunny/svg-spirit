@@ -76,3 +76,19 @@ test('remembers the toolbar label preference in this browser', async ({page}) =>
 	await expect(toolbar(page)).not.toHaveAttribute('data-nolabel', '')
 	await expect(toolbarButton(page, 'Hide labels')).toBeVisible()
 })
+
+test('keeps the original logo visible when the toolbar has little vertical space', async ({page}) => {
+	const {width} = page.viewportSize()
+	await page.setViewportSize({width, height: 540})
+	const heading = toolbar(page).getByRole('heading', {name: 'SVG Spirit'})
+	const logo = heading.locator('img')
+	await expect(logo).toBeInViewport({ratio: 1})
+	await expect.poll(() => logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+	expect((await heading.boundingBox()).height).toBeGreaterThanOrEqual(32)
+
+	await toolbarButton(page, 'Hide labels').click()
+	await toolbar(page).evaluate(sidebar => sidebar.scrollTo(0, 0))
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await expect(logo).toBeInViewport({ratio: 1})
+	expect((await heading.boundingBox()).height).toBeGreaterThanOrEqual(32)
+})

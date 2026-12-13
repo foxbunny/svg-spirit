@@ -92,15 +92,19 @@ button:is(:hover, :focus-visible) {
 }
 
 #sidebar h1 {
-	padding-left: 2.2em;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 0.2em;
 	margin: 1em;
-
-	background-image: url('favicon.svg');
-	background-size: 2em;
-	background-position: left center;
-	background-repeat: no-repeat;
 	white-space: nowrap;
 	line-height: 2em;
+}
+
+#sidebar h1 img {
+	flex: none;
+	width: 2em;
+	height: 2em;
 }
 
 #sidebar menu {
@@ -145,7 +149,7 @@ button:is(:hover, :focus-visible) {
 	justify-content: center;
 }
 
-#sidebar[data-nolabel] :is(button, a) span {
+#sidebar[data-nolabel] :is(button, a, h1) span {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -155,11 +159,6 @@ button:is(:hover, :focus-visible) {
 
 #sidebar[data-nolabel] #interface svg {
 	transform: rotate(180deg);
-}
-
-#sidebar[data-nolabel] h1 {
-	text-indent: -9999em;
-	width: 0;
 }
 
 [hidden] {
