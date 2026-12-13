@@ -482,5 +482,6 @@ if (viewport) {
 	}
 	viewport.addEventListener('resize', updateDialogViewport)
 	viewport.addEventListener('scroll', updateDialogViewport)
+	window.addEventListener('resize', updateDialogViewport)
 	updateDialogViewport()
 }

@@ -305,6 +305,7 @@ dialog::backdrop {
 }
 
 dialog h2 {
+	flex: none;
 	background: #000;
 	padding: 0.5em 1em;
 }
@@ -368,6 +369,7 @@ dialog fieldset legend {
 }
 
 .editor-error {
+	flex: none;
 	margin: 0;
 	padding: 0.5em 1em;
 	color: #ffdf9b;
@@ -381,6 +383,7 @@ dialog fieldset legend {
 }
 
 .actions {
+	flex: none;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5em;
