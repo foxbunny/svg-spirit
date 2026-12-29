@@ -6,6 +6,44 @@ test.beforeEach(async ({page}) => {
 	await page.goto('/')
 })
 
+async function dragOnto(target, items) {
+	return target.evaluate((element, items) => {
+		const dataTransfer = new DataTransfer()
+		for (const item of items) {
+			if (typeof item === 'string') dataTransfer.setData('text/plain', item)
+			else dataTransfer.items.add(new File([item.content], item.name, {type: item.type}))
+		}
+		return ['dragover', 'drop'].map(type => {
+			const event = new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer})
+			element.dispatchEvent(event)
+			return event.defaultPrevented
+		})
+	}, items)
+}
+
+test('accepts file drops on the empty workspace and existing sprites', async ({page}) => {
+	const heading = page.getByRole('heading', {name: 'Create an SVG spritesheet'})
+	expect(await dragOnto(heading, [{name: 'arrow.SVG', content: graphic()}])).toEqual([true, true])
+	await expect(tiles(page)).toHaveText(['arrow'])
+
+	expect(await dragOnto(tiles(page).first(), [
+		{name: 'arrow.svg', content: graphic(), type: 'image/svg+xml'},
+		{name: 'broken.svg', content: '<svg><path></svg>'},
+		{name: 'notes.txt', content: 'notes', type: 'text/plain'},
+	])).toEqual([true, true])
+	await expect(tiles(page)).toHaveText(['arrow', 'arrow-2'])
+	await expect(page.getByText('Imported 1 of 2 SVGs.')).toBeVisible()
+	await expect(page.getByText('broken.svg:')).toBeVisible()
+})
+
+test('ignores dragged text and explains drops without SVG files', async ({page}) => {
+	const workspace = page.getByRole('main')
+	expect(await dragOnto(workspace, ['arrow.svg'])).toEqual([false, false])
+	expect(await dragOnto(workspace, [{name: 'notes.txt', content: 'notes'}])).toEqual([true, true])
+	await expect(page.getByText('Drop one or more SVG files.')).toBeVisible()
+	await expect(tiles(page)).toHaveCount(0)
+})
+
 test('imports a mixed batch and keeps both copies of a duplicate filename', async ({page}) => {
 	const intro = page.getByRole('heading', {name: 'Create an SVG spritesheet'})
 	await expect(intro).toBeVisible()
