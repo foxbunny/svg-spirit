@@ -2,6 +2,7 @@ import {buildSpritesheet, parseSprite, validReplacement, validVariable} from './
 import {editName, emptyProject, nameFromFile, readProject, serializeProject, symbolNames, validateSymbolName} from './project.js'
 
 const sidebar = document.getElementById('sidebar')
+const workspace = document.getElementById('workspace')
 const intro = document.getElementById('intro')
 const spriteList = document.getElementById('sprite-list')
 const downloadLink = document.getElementById('download-spritesheet')
@@ -372,8 +373,7 @@ async function openProject() {
 	}
 }
 
-async function addSprites() {
-	const files = [...spritePicker.files]
+async function addSprites(files) {
 	if (!files.length) return
 	const startingRevision = revision
 	message('Importing ' + files.length + (files.length === 1 ? ' SVG…' : ' SVGs…'))
@@ -453,7 +453,19 @@ spriteList.addEventListener('change', event => {
 	else selection.delete(checkbox.value)
 	updateControls()
 })
-spritePicker.addEventListener('change', addSprites)
+workspace.addEventListener('dragover', event => {
+	if (!event.dataTransfer?.types.includes('Files')) return
+	event.preventDefault()
+	event.dataTransfer.dropEffect = 'copy'
+})
+workspace.addEventListener('drop', event => {
+	if (!event.dataTransfer?.files.length) return
+	event.preventDefault()
+	const files = [...event.dataTransfer.files].filter(file => /\.svg$/i.test(file.name) || file.type === 'image/svg+xml')
+	if (files.length) addSprites(files)
+	else message('Drop one or more SVG files.')
+})
+spritePicker.addEventListener('change', () => addSprites([...spritePicker.files]))
 projectPicker.addEventListener('change', openProject)
 
 try {
